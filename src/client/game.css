@@ -1,0 +1,85 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #eee9e1;
+  background: #191f25;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.court {
+  display: grid;
+  grid-template-rows: minmax(12rem, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.court-view {
+  position: relative;
+  min-width: 0;
+}
+
+#bg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.overlay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem clamp(0.75rem, 3vw, 2rem);
+  border-top: 1px solid #46494c;
+  background: #23282c;
+}
+
+.overlay h1 {
+  margin: 0;
+  font:
+    600 clamp(1.25rem, 3vw, 1.65rem) / 1.2 Georgia,
+    serif;
+}
+
+.overlay p {
+  margin: 0;
+}
+
+.camera-preview {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.camera-preview button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #696e73;
+  border-radius: 0.375rem;
+  color: inherit;
+  background: #363e45;
+  font: inherit;
+  cursor: pointer;
+}
+
+.camera-preview button[aria-pressed='true'] {
+  border-color: #e1c9a3;
+  color: #252627;
+  background: #e1c9a3;
+}
+
+.camera-preview button:focus-visible {
+  outline: 2px solid #ffdc9b;
+  outline-offset: 2px;
+}
