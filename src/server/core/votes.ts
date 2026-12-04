@@ -1,0 +1,234 @@
+import type { Case } from '../../shared/case.ts';
+import type {
+  CaseResponse,
+  VerdictInput,
+  VerdictResponse,
+} from '../../shared/api.ts';
+import { getCase } from '../../shared/cases/index.ts';
+import { VoteApiError, voteConflict, voteError } from './vote-errors.ts';
+
+type VoteTransaction = {
+  multi(): Promise<unknown>;
+  hSet(key: string, fields: Record<string, string>): Promise<unknown>;
+  exec(): Promise<unknown>;
+  unwatch(): Promise<unknown>;
+  discard(): Promise<unknown>;
+};
+
+export type VoteRedis = {
+  hGet(key: string, field: string): Promise<string | undefined>;
+  hMGet(key: string, fields: string[]): Promise<(string | null)[]>;
+  watch(key: string): Promise<VoteTransaction>;
+};
+
+export type VoteContext = {
+  postId: string | undefined;
+  userId: string | undefined;
+  postData: unknown;
+  redis: VoteRedis;
+};
+
+const maxAttempts = 3;
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value);
+}
+
+function isVersion(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+export function parseVerdictInput(value: unknown): VerdictInput {
+  if (!isObject(value) || Object.keys(value).length !== 3) {
+    throw voteError('INVALID_INPUT');
+  }
+
+  const { caseId, caseVersion, verdictId } = value;
+  if (!isId(caseId) || !isVersion(caseVersion) || !isId(verdictId)) {
+    throw voteError('INVALID_INPUT');
+  }
+
+  return { caseId, caseVersion, verdictId };
+}
+
+export function resolvePostCase({ postId, postData }: VoteContext) {
+  if (!postId || !/^t3_[a-z0-9]+$/.test(postId) || !isObject(postData)) {
+    throw voteError('CASE_UNAVAILABLE');
+  }
+  const { caseId, caseVersion } = postData;
+  const caseData =
+    isId(caseId) && isVersion(caseVersion)
+      ? getCase(caseId, caseVersion)
+      : undefined;
+  if (!caseData) {
+    throw voteError('CASE_UNAVAILABLE');
+  }
+
+  return { postId, caseData };
+}
+
+export function voteHashKey(
+  postId: string,
+  caseData: Pick<Case, 'id' | 'version'>
+) {
+  return `votes:${postId}:${caseData.id}:${caseData.version}`;
+}
+
+export function voteField(userId: string) {
+  return `vote:${userId}`;
+}
+
+export function countField(verdictId: string) {
+  return `count:${verdictId}`;
+}
+
+export function validateStoredVote(
+  value: string | null | undefined,
+  caseData: Case
+): string | null {
+  if (value == null) {
+    return null;
+  }
+  if (!caseData.verdicts.some(({ id }) => id === value)) {
+    throw voteError('STORAGE_UNAVAILABLE');
+  }
+
+  return value;
+}
+
+export function parseVoteCount(value: string | null) {
+  const count = value === null ? 0 : Number(value);
+  if (
+    (value !== null && !/^(0|[1-9][0-9]*)$/.test(value)) ||
+    !Number.isSafeInteger(count)
+  ) {
+    throw voteError('STORAGE_UNAVAILABLE');
+  }
+
+  return count;
+}
+
+export async function readCase(context: VoteContext): Promise<CaseResponse> {
+  const { postId, caseData } = resolvePostCase(context);
+  const { userId, redis } = context;
+  let myVerdictId: string | null = null;
+  if (userId) {
+    try {
+      const stored = await redis.hGet(
+        voteHashKey(postId, caseData),
+        voteField(userId)
+      );
+      myVerdictId = validateStoredVote(stored, caseData);
+    } catch {
+      throw voteError('STORAGE_UNAVAILABLE');
+    }
+  }
+
+  return {
+    case: caseData,
+    authenticated: !!userId,
+    postUrl: `https://www.reddit.com/comments/${postId.slice(3)}/`,
+    myVerdictId,
+  };
+}
+
+export async function submitVote(
+  context: VoteContext,
+  input: VerdictInput
+): Promise<VerdictResponse> {
+  const { userId, redis } = context;
+  if (!userId) {
+    throw voteError('SIGN_IN_REQUIRED');
+  }
+
+  const { postId, caseData } = resolvePostCase(context);
+  if (input.caseId !== caseData.id) {
+    throw voteError('INVALID_INPUT');
+  }
+  if (input.caseVersion !== caseData.version) {
+    throw voteError('STALE_VERSION');
+  }
+  if (!caseData.verdicts.some(({ id }) => id === input.verdictId)) {
+    throw voteError('INVALID_INPUT');
+  }
+
+  const key = voteHashKey(postId, caseData);
+  const selectionField = voteField(userId);
+  const tallyField = countField(input.verdictId);
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const transaction = await redis.watch(key);
+      let phase: 'watching' | 'queued' | 'finished' = 'watching';
+      try {
+        // The Web SDK transaction read methods return the transaction, not values.
+        // WATCH still protects this snapshot from concurrent changes before EXEC.
+        const [rawVote, rawCount] = await redis.hMGet(key, [
+          selectionField,
+          tallyField,
+        ]);
+        if (rawVote === undefined || rawCount === undefined) {
+          throw voteError('STORAGE_UNAVAILABLE');
+        }
+        const existing = validateStoredVote(rawVote, caseData);
+        if (existing !== null) {
+          if (existing !== input.verdictId) {
+            throw voteConflict(existing);
+          }
+          return { myVerdictId: existing, created: false };
+        }
+
+        const nextCount = parseVoteCount(rawCount) + 1;
+        if (!Number.isSafeInteger(nextCount)) {
+          throw voteError('STORAGE_UNAVAILABLE');
+        }
+        phase = 'queued';
+        await transaction.multi();
+        await transaction.hSet(key, {
+          [selectionField]: input.verdictId,
+          [tallyField]: String(nextCount),
+        });
+        const result = await transaction.exec();
+        phase = 'finished';
+        if (
+          result === null ||
+          (Array.isArray(result) &&
+            (result.length === 0 ||
+              (result.length === 1 && result[0] === null)))
+        ) {
+          continue;
+        }
+        if (
+          !Array.isArray(result) ||
+          result.length !== 1 ||
+          (result[0] !== 1 && result[0] !== 2)
+        ) {
+          throw voteError('STORAGE_UNAVAILABLE');
+        }
+        return { myVerdictId: input.verdictId, created: true };
+      } finally {
+        if (phase !== 'finished') {
+          try {
+            if (phase === 'watching') {
+              await transaction.unwatch();
+            } else {
+              await transaction.discard();
+            }
+          } catch {
+            // An expired or already-executed transaction may no longer exist.
+          }
+        }
+      }
+    } catch (error) {
+      if (error instanceof VoteApiError) {
+        throw error;
+      }
+      throw voteError('STORAGE_UNAVAILABLE');
+    }
+  }
+
+  throw voteError('STORAGE_UNAVAILABLE');
+}

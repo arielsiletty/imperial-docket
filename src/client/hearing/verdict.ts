@@ -1,3 +1,4 @@
+import type { VerdictInput, VerdictResponse } from '../../shared/api.ts';
 import type { Case } from '../../shared/case.ts';
 import {
   canSubmitVerdict,
@@ -7,11 +8,9 @@ import {
   type HearingState,
 } from './state.ts';
 
-export type ConfirmVerdict = (request: {
-  caseId: string;
-  caseVersion: number;
-  verdictId: string;
-}) => Promise<{ myVerdictId: string }>;
+export type ConfirmVerdict = (
+  request: VerdictInput
+) => Promise<Pick<VerdictResponse, 'myVerdictId'>>;
 
 export function renderDeliberation(
   content: HTMLElement,
