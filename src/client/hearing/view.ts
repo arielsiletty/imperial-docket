@@ -1,5 +1,9 @@
-import type { CameraPreset, Case, Participant } from '../../shared/case.ts';
+import { navigateTo } from '@devvit/web/client';
+import type { CaseResponse } from '../../shared/api.ts';
+import type { CameraPreset, Participant } from '../../shared/case.ts';
+import { getVoteError, hearingApi } from './api.ts';
 import { createEvidencePanel } from './evidence.ts';
+import { renderResults, type ResultsStatus } from './results.ts';
 import {
   advanceHearing,
   createHearingState,
@@ -8,7 +12,7 @@ import {
   getRemainingParticipants,
   type HearingAction,
 } from './state.ts';
-import { renderDeliberation, type ConfirmVerdict } from './verdict.ts';
+import { renderDeliberation } from './verdict.ts';
 
 const participantLabels = new Map([
   ['lin-wei', 'General Lin'],
@@ -21,18 +25,21 @@ function getParticipantLabel(participant: Participant): string {
 
 export function mountHearing(
   panel: HTMLElement,
-  caseData: Case,
+  { case: caseData, authenticated, myVerdictId, postUrl }: CaseResponse,
   {
     setCameraPreset,
-    confirmVerdict,
     playStrike,
+    reloadCase,
   }: {
     setCameraPreset: (preset: CameraPreset, detailExpanded: boolean) => void;
-    confirmVerdict: ConfirmVerdict | undefined;
     playStrike: (onComplete: () => void) => (() => void) | undefined;
+    reloadCase: () => void;
   }
 ): void {
-  let state = createHearingState();
+  let state = createHearingState(myVerdictId);
+  let canVote = authenticated;
+  let results: ResultsStatus = { kind: 'loading' };
+  let resultsInFlight = false;
   let stopStrike: (() => void) | undefined;
   let evidencePanel: ReturnType<typeof createEvidencePanel> | undefined;
   const heading = document.createElement('h2');
@@ -53,12 +60,16 @@ export function mountHearing(
   );
   panel.replaceChildren(heading, content, actions);
 
-  function addButton(label: string, action: HearingAction): void {
+  function addControl(label: string, handler: () => void): void {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
-    button.addEventListener('click', () => dispatch(action));
+    button.addEventListener('click', handler);
     actions.append(button);
+  }
+
+  function addButton(label: string, action: HearingAction): void {
+    addControl(label, () => dispatch(action));
   }
 
   function renderView(): void {
@@ -113,7 +124,7 @@ export function mountHearing(
           actions,
           caseData,
           state,
-          !!confirmVerdict,
+          canVote,
           dispatch
         );
         addButton('Return to Hearing', { type: 'return-to-hearing' });
@@ -145,13 +156,30 @@ export function mountHearing(
         const epilogue = document.createElement('p');
         epilogue.textContent = verdict?.epilogue ?? '';
         content.append(epilogue);
+        addButton('View Results', { type: 'show-results' });
+        break;
+      }
+      case 'results': {
+        heading.textContent = 'Community Results';
+        const verdict = findVerdict(caseData, state.myVerdictId);
+        if (verdict) {
+          renderResults(content, caseData, verdict, results);
+        }
+        if (results.kind === 'failed') {
+          addControl('Retry Results', () => {
+            void loadResults();
+            heading.focus();
+          });
+        }
+        addButton('Review Hearing', { type: 'review-hearing' });
+        addControl('Discuss on Reddit', () => navigateTo(postUrl));
         break;
       }
     }
 
     if (view.kind === 'overview' || view.kind === 'testimony') {
       actions.append(inspect);
-      if (view.kind === 'overview') {
+      if (view.kind === 'overview' && state.myVerdictId === null) {
         addButton('Deliberate', { type: 'open-deliberation' });
       }
       if (state.exhibitReviewed) {
@@ -161,30 +189,79 @@ export function mountHearing(
         actions.append(reviewed);
       }
     }
+    if (
+      state.myVerdictId !== null &&
+      (view.kind === 'opening' ||
+        view.kind === 'overview' ||
+        view.kind === 'testimony')
+    ) {
+      addButton('Back to Results', { type: 'show-results' });
+    }
+  }
+
+  async function loadResults(): Promise<void> {
+    if (resultsInFlight || results.kind === 'ready') {
+      return;
+    }
+
+    resultsInFlight = true;
+    if (results.kind === 'failed') {
+      results = { kind: 'loading' };
+      renderView();
+    }
+    try {
+      const data = await hearingApi.results.get.query();
+      if (data.myVerdictId !== state.myVerdictId) {
+        throw new Error('Results do not match the recorded ruling.');
+      }
+      results = { kind: 'ready', data };
+    } catch {
+      results = { kind: 'failed' };
+    } finally {
+      resultsInFlight = false;
+    }
+
+    if (state.view.kind === 'results') {
+      renderView();
+    }
   }
 
   async function submitVerdict(verdictId: string): Promise<void> {
     try {
-      const confirmed = await confirmVerdict?.({
+      const confirmed = await hearingApi.verdict.submit.mutate({
         caseId: caseData.id,
         caseVersion: caseData.version,
         verdictId,
       });
-      if (confirmed && findVerdict(caseData, confirmed.myVerdictId)) {
+      if (findVerdict(caseData, confirmed.myVerdictId)) {
         dispatch({
           type: 'verdict-confirmed',
           verdictId: confirmed.myVerdictId,
         });
         return;
       }
-    } catch {
-      // Keep the choice and let the player retry from deliberation.
+    } catch (error) {
+      const details = getVoteError(error);
+      if (
+        details?.code === 'VOTE_CONFLICT' &&
+        findVerdict(caseData, details.myVerdictId)
+      ) {
+        dispatch({ type: 'verdict-restored', verdictId: details.myVerdictId });
+        return;
+      }
+      if (details?.code === 'STALE_VERSION') {
+        reloadCase();
+        return;
+      }
+      if (details?.code === 'SIGN_IN_REQUIRED') {
+        canVote = false;
+      }
     }
     dispatch({ type: 'verdict-failed' });
   }
 
   function dispatch(action: HearingAction): void {
-    if (action.type === 'submit-verdict' && !confirmVerdict) {
+    if (action.type === 'submit-verdict' && !canVote) {
       return;
     }
     const previous = state;
@@ -237,6 +314,9 @@ export function mountHearing(
     if (state.view.kind === 'submitting' && state.selectedVerdictId) {
       void submitVerdict(state.selectedVerdictId);
     }
+    if (state.view.kind === 'results') {
+      void loadResults();
+    }
     if (state.view.kind === 'striking') {
       stopStrike = playStrike(() => dispatch({ type: 'finish-strike' }));
       if (!stopStrike) {
@@ -248,5 +328,9 @@ export function mountHearing(
     }
   }
 
+  setCameraPreset(getHearingCameraPreset(state), false);
   renderView();
+  if (state.view.kind === 'results') {
+    void loadResults();
+  }
 }

@@ -5,6 +5,7 @@ import { VoteApiError, voteError } from '../core/vote-errors.ts';
 import {
   parseVerdictInput,
   readCase,
+  readResults,
   submitVote,
   type VoteContext,
 } from '../core/votes.ts';
@@ -36,6 +37,14 @@ export function createApi(createContext: () => VoteContext) {
   api.get('/case', async (context) => {
     try {
       return context.json(await readCase(createContext()));
+    } catch (error) {
+      return errorResponse(context, error);
+    }
+  });
+
+  api.get('/results', async (context) => {
+    try {
+      return context.json(await readResults(createContext()));
     } catch (error) {
       return errorResponse(context, error);
     }

@@ -1,4 +1,3 @@
-import type { VerdictInput, VerdictResponse } from '../../shared/api.ts';
 import type { Case } from '../../shared/case.ts';
 import {
   canSubmitVerdict,
@@ -8,16 +7,12 @@ import {
   type HearingState,
 } from './state.ts';
 
-export type ConfirmVerdict = (
-  request: VerdictInput
-) => Promise<Pick<VerdictResponse, 'myVerdictId'>>;
-
 export function renderDeliberation(
   content: HTMLElement,
   actions: HTMLElement,
   caseData: Case,
   state: HearingState,
-  hasConfirmation: boolean,
+  authenticated: boolean,
   dispatch: (action: HearingAction) => void
 ): void {
   const choices = document.createElement('fieldset');
@@ -62,22 +57,30 @@ export function renderDeliberation(
 
   const status = document.createElement('p');
   status.id = 'ruling-status';
-  if (state.view.kind === 'deliberating' && state.view.submissionFailed) {
+  if (remaining.length > 0) {
+    status.textContent = `Before striking the block, ${remaining.join(', ')}.`;
+  } else if (!authenticated) {
+    status.textContent = 'Sign in to cast your ruling.';
+  } else if (
+    state.view.kind === 'deliberating' &&
+    state.view.submissionFailed
+  ) {
     status.textContent = 'The ruling could not be confirmed. Try again.';
     status.setAttribute('role', 'alert');
-  } else if (remaining.length > 0) {
-    status.textContent = `Before striking the block, ${remaining.join(', ')}.`;
   } else {
-    status.textContent = hasConfirmation
-      ? 'Playtest ruling. This choice stays in this session.'
-      : 'Ruling confirmation is unavailable in this build.';
+    status.textContent = 'Your ruling will be recorded on this Reddit post.';
   }
   content.append(status);
 
   const submit = document.createElement('button');
   submit.type = 'button';
-  submit.textContent = 'Strike the Block';
-  submit.disabled = !hasConfirmation || !canSubmitVerdict(caseData, state);
+  submit.textContent =
+    authenticated &&
+    state.view.kind === 'deliberating' &&
+    state.view.submissionFailed
+      ? 'Retry Ruling'
+      : 'Strike the Block';
+  submit.disabled = !authenticated || !canSubmitVerdict(caseData, state);
   submit.setAttribute('aria-describedby', status.id);
   submit.addEventListener('click', () => dispatch({ type: 'submit-verdict' }));
   actions.append(submit);

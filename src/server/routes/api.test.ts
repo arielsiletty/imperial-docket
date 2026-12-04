@@ -339,11 +339,24 @@ await test('typed tRPC calls share the REST persistence, caching, and error cont
       }),
     ],
   });
+  await rejects(
+    () => trpc.results.get.query(),
+    (error: unknown) => {
+      ok(error instanceof TRPCClientError);
+      equal(error.data?.httpStatus, 403);
+      assertErrorCode(error.data?.domainError, 'VOTE_REQUIRED');
+      return true;
+    }
+  );
   deepStrictEqual(await trpc.verdict.submit.mutate(choice), {
     myVerdictId: choice.verdictId,
     created: true,
   });
   equal((await trpc.case.get.query()).myVerdictId, choice.verdictId);
+  const results = await trpc.results.get.query();
+  equal(results.myVerdictId, choice.verdictId);
+  equal(results.total, 1);
+
   equal((await send(app, choice)).status, 200);
   await rejects(
     () => trpc.verdict.submit.mutate(alternative),
@@ -366,5 +379,92 @@ await test('typed tRPC calls share the REST persistence, caching, and error cont
   equal(malformed.status, 400);
   const response = await malformed.json();
   assertErrorCode(response.error.data.domainError, 'INVALID_INPUT');
+  equal(store.writes, 1);
+});
+
+await test('results require a stored ruling and do not expose aggregates in case data', async () => {
+  const store = new WatchedHashes();
+  const voter = testApp(store);
+  equal((await send(voter, choice)).status, 201);
+  for (const userId of [undefined, 't2_bob']) {
+    const reader = testApp(store, { userId });
+    const failed = await reader.request('/api/results');
+    equal(failed.status, 403);
+    const error = await failed.json();
+    assertErrorCode(error, 'VOTE_REQUIRED');
+    ok(!('counts' in error) && !('total' in error));
+    const caseResponse = await (await reader.request('/api/case')).json();
+    equal(caseResponse.myVerdictId, null);
+    ok(!('counts' in caseResponse) && !('total' in caseResponse));
+  }
+});
+
+await test('shows one recorded vote, zero-count rows, then all three independent votes in case order', async () => {
+  const store = new WatchedHashes();
+  const firstVoter = testApp(store);
+  const verdicts = generalsSeal.verdicts;
+  equal(verdicts.length, 3);
+  const [first, second, third] = verdicts;
+  ok(first && second && third);
+  equal(
+    (await send(firstVoter, { ...choice, verdictId: first.id })).status,
+    201
+  );
+  const firstSummary = await firstVoter.request('/api/results');
+  equal(firstSummary.headers.get('Cache-Control'), 'private, no-store');
+  deepStrictEqual(await firstSummary.json(), {
+    myVerdictId: first.id,
+    total: 1,
+    counts: verdicts.map(({ id }) => ({
+      verdictId: id,
+      count: Number(id === first.id),
+    })),
+  });
+
+  const secondVoter = testApp(store, { userId: 't2_bob' });
+  equal(
+    (await send(secondVoter, { ...choice, verdictId: second.id })).status,
+    201
+  );
+  equal(
+    (
+      await send(testApp(store, { userId: 't2_charlie' }), {
+        ...choice,
+        verdictId: third.id,
+      })
+    ).status,
+    201
+  );
+  const response = await secondVoter.request('/api/results');
+  deepStrictEqual(await response.json(), {
+    myVerdictId: second.id,
+    total: 3,
+    counts: verdicts.map(({ id }) => ({ verdictId: id, count: 1 })),
+  });
+  equal(
+    (await testApp(store, { postId: 't3_other' }).request('/api/results'))
+      .status,
+    403
+  );
+  equal(store.writes, 3);
+});
+
+await test('fails and retries results independently and rejects corrupt tally snapshots', async () => {
+  const store = new WatchedHashes();
+  const app = testApp(store);
+  equal((await send(app, choice)).status, 201);
+  store.failRead = true;
+  const failed = await app.request('/api/results');
+  equal(failed.status, 503);
+  assertErrorCode(await failed.json(), 'STORAGE_UNAVAILABLE');
+  store.failRead = false;
+  const retried = await app.request('/api/results');
+  equal(retried.status, 200);
+  const hash = store.hashes.get(primaryHash);
+  ok(hash);
+  for (const invalid of ['0', 'bad', '-1']) {
+    hash.set(countField(choice.verdictId), invalid);
+    equal((await app.request('/api/results')).status, 503);
+  }
   equal(store.writes, 1);
 });

@@ -197,6 +197,47 @@ body {
   cursor: default;
 }
 
+.hearing-content h3 {
+  margin: 0;
+  color: #eed0a3;
+  font-size: 1rem;
+}
+
+.results-distribution {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results-distribution li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.3rem 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #646b70;
+  border-radius: 0.375rem;
+}
+
+.results-marker {
+  grid-column: 1 / -1;
+  color: #eed0a3;
+  font-size: 0.875rem;
+}
+
+.results-bar {
+  grid-column: 1 / -1;
+  height: 0.35rem;
+  border-radius: 0.2rem;
+  background: linear-gradient(
+    to right,
+    #e1c9a3 var(--share),
+    #434b52 var(--share)
+  );
+}
+
 @media (max-width: 32rem) {
   .dialogue-line {
     min-block-size: 6lh;

@@ -147,3 +147,41 @@ await test('prefers the confirmed verdict over the tentative ID and preserves th
   strictEqual(confirmed.selectedVerdictId, 'void-letter');
   strictEqual(confirmed.myVerdictId, 'hold-inquiry');
 });
+
+await test('restores the recorded ruling on reload and reviews the hearing without submitting again', () => {
+  const saved = createHearingState('hold-inquiry');
+  strictEqual(saved.view.kind, 'results');
+  const replay = takeActions(
+    saved,
+    { type: 'review-hearing' },
+    { type: 'begin-hearing' }
+  );
+  strictEqual(replay.view.kind, 'overview');
+  strictEqual(replay.myVerdictId, 'hold-inquiry');
+  strictEqual(takeActions(replay, { type: 'open-deliberation' }), replay);
+  strictEqual(takeActions(replay, { type: 'submit-verdict' }), replay);
+  strictEqual(
+    takeActions(replay, { type: 'show-results' }).view.kind,
+    'results'
+  );
+});
+
+await test('gates community results and restores the authoritative result after a vote conflict', () => {
+  const deliberating = takeActions(completeHearing(), {
+    type: 'select-verdict',
+    verdictId: 'void-letter',
+  });
+  strictEqual(
+    takeActions(deliberating, { type: 'show-results' }),
+    deliberating
+  );
+  const submitting = takeActions(deliberating, { type: 'submit-verdict' });
+  strictEqual(takeActions(submitting, { type: 'show-results' }), submitting);
+  const restored = takeActions(submitting, {
+    type: 'verdict-restored',
+    verdictId: 'hold-inquiry',
+  });
+  strictEqual(restored.view.kind, 'results');
+  strictEqual(restored.myVerdictId, 'hold-inquiry');
+  strictEqual(takeActions(restored, { type: 'submit-verdict' }), restored);
+});

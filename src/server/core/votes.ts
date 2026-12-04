@@ -1,6 +1,7 @@
 import type { Case } from '../../shared/case.ts';
 import type {
   CaseResponse,
+  ResultsResponse,
   VerdictInput,
   VerdictResponse,
 } from '../../shared/api.ts';
@@ -134,6 +135,54 @@ export async function readCase(context: VoteContext): Promise<CaseResponse> {
     postUrl: `https://www.reddit.com/comments/${postId.slice(3)}/`,
     myVerdictId,
   };
+}
+
+export async function readResults(
+  context: VoteContext
+): Promise<ResultsResponse> {
+  const { userId, redis } = context;
+  if (!userId) {
+    throw voteError('VOTE_REQUIRED');
+  }
+
+  const { postId, caseData } = resolvePostCase(context);
+  const { verdicts } = caseData;
+  try {
+    const [selection, ...values] = await redis.hMGet(
+      voteHashKey(postId, caseData),
+      [voteField(userId), ...verdicts.map(({ id }) => countField(id))]
+    );
+    if (selection === undefined) {
+      throw voteError('STORAGE_UNAVAILABLE');
+    }
+    const myVerdictId = validateStoredVote(selection, caseData);
+    if (myVerdictId === null) {
+      throw voteError('VOTE_REQUIRED');
+    }
+    if (values.length !== verdicts.length) {
+      throw voteError('STORAGE_UNAVAILABLE');
+    }
+
+    const counts = verdicts.map(({ id }, index) => ({
+      verdictId: id,
+      count: parseVoteCount(values[index] ?? null),
+    }));
+    const total = counts.reduce((sum, { count }) => sum + count, 0);
+    if (
+      !Number.isSafeInteger(total) ||
+      !counts.some(
+        ({ verdictId, count }) => verdictId === myVerdictId && count > 0
+      )
+    ) {
+      throw voteError('STORAGE_UNAVAILABLE');
+    }
+    return { myVerdictId, total, counts };
+  } catch (error) {
+    if (error instanceof VoteApiError) {
+      throw error;
+    }
+    throw voteError('STORAGE_UNAVAILABLE');
+  }
 }
 
 export async function submitVote(

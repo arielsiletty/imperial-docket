@@ -4,6 +4,7 @@ import { VoteApiError, voteError } from './core/vote-errors.ts';
 import {
   parseVerdictInput,
   readCase,
+  readResults,
   submitVote,
   type VoteContext,
 } from './core/votes.ts';
@@ -57,6 +58,9 @@ export const appRouter = trpc.router({
     submit: trpc.procedure
       .input(parseVerdictInput)
       .mutation(({ ctx, input }) => asProcedure(() => submitVote(ctx, input))),
+  }),
+  results: trpc.router({
+    get: trpc.procedure.query(({ ctx }) => asProcedure(() => readResults(ctx))),
   }),
 });
 

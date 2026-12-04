@@ -13,6 +13,7 @@ export type HearingView =
   | { kind: 'submitting' }
   | { kind: 'striking' }
   | { kind: 'epilogue' }
+  | { kind: 'results' }
   | { kind: 'testimony'; testimony: Testimony; lineIndex: number };
 
 export type HearingState = Readonly<{
@@ -37,17 +38,22 @@ export type HearingAction =
   | { type: 'select-verdict'; verdictId: string }
   | { type: 'submit-verdict' }
   | { type: 'verdict-confirmed'; verdictId: string }
+  | { type: 'verdict-restored'; verdictId: string }
   | { type: 'verdict-failed' }
-  | { type: 'finish-strike' };
+  | { type: 'finish-strike' }
+  | { type: 'show-results' }
+  | { type: 'review-hearing' };
 
-export function createHearingState(): HearingState {
+export function createHearingState(
+  myVerdictId: string | null = null
+): HearingState {
   return {
-    view: { kind: 'opening' },
+    view: { kind: myVerdictId === null ? 'opening' : 'results' },
     completedParticipantIds: new Set(),
     inspection: null,
     exhibitReviewed: false,
     selectedVerdictId: null,
-    myVerdictId: null,
+    myVerdictId,
   };
 }
 
@@ -88,7 +94,7 @@ export function advanceHearing(
         ? { ...state, view: { kind: 'overview' } }
         : state;
     case 'open-deliberation':
-      return view.kind === 'overview'
+      return view.kind === 'overview' && state.myVerdictId === null
         ? { ...state, view: { kind: 'deliberating' } }
         : state;
     case 'return-to-hearing':
@@ -117,6 +123,11 @@ export function advanceHearing(
             view: { kind: 'striking' },
           }
         : state;
+    case 'verdict-restored':
+      return view.kind === 'submitting' &&
+        findVerdict(caseData, action.verdictId)
+        ? { ...state, myVerdictId: action.verdictId, view: { kind: 'results' } }
+        : state;
     case 'verdict-failed':
       return view.kind === 'submitting'
         ? { ...state, view: { kind: 'deliberating', submissionFailed: true } }
@@ -124,6 +135,18 @@ export function advanceHearing(
     case 'finish-strike':
       return view.kind === 'striking'
         ? { ...state, view: { kind: 'epilogue' } }
+        : state;
+    case 'show-results':
+      return state.myVerdictId !== null &&
+        (view.kind === 'epilogue' ||
+          view.kind === 'opening' ||
+          view.kind === 'overview' ||
+          view.kind === 'testimony')
+        ? { ...state, view: { kind: 'results' } }
+        : state;
+    case 'review-hearing':
+      return view.kind === 'results' && state.myVerdictId !== null
+        ? { ...state, view: { kind: 'opening' } }
         : state;
     case 'hear-testimony': {
       if (view.kind !== 'overview') {
@@ -177,6 +200,7 @@ export function getHearingCameraPreset({
     case 'submitting':
     case 'striking':
     case 'epilogue':
+    case 'results':
       return 'judge';
     case 'testimony':
       return view.testimony.cameraPreset;
@@ -190,6 +214,7 @@ export function findVerdict(caseData: Case, id: string | null) {
 export function canSubmitVerdict(caseData: Case, state: HearingState): boolean {
   return (
     state.view.kind === 'deliberating' &&
+    state.myVerdictId === null &&
     !state.inspection &&
     state.exhibitReviewed &&
     getRemainingParticipants(caseData, state).length === 0 &&
