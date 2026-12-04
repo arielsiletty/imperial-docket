@@ -1,11 +1,22 @@
 import { getVoteError, hearingApi } from './hearing/api.ts';
 import { mountHearing } from './hearing/view.ts';
 import { createCourtroom, type Courtroom } from './scene/courtroom.ts';
+import { createStrikeAudio } from './scene/strike-audio.ts';
 
 const canvas = document.querySelector('#bg');
 const caseTitle = document.querySelector('#case-title');
 const panel = document.querySelector('#hearing-panel');
 const sceneStatus = document.querySelector('#scene-status');
+const muteStrike = document.querySelector('#mute-strike');
+const strikeAudio = createStrikeAudio();
+
+if (muteStrike instanceof HTMLButtonElement) {
+  muteStrike.addEventListener('click', () => {
+    const muted = muteStrike.getAttribute('aria-pressed') !== 'true';
+    muteStrike.setAttribute('aria-pressed', String(muted));
+    strikeAudio.setMuted(muted);
+  });
+}
 
 if (
   canvas instanceof HTMLCanvasElement &&
@@ -17,17 +28,18 @@ if (
   try {
     const scene = createCourtroom(canvas);
     courtroom = scene;
-    window.addEventListener('pagehide', (event) => {
-      if (!event.persisted) {
-        scene.dispose();
-      }
-    });
   } catch (error) {
     console.error('Could not load the courtroom.', error);
     canvas.closest('.court')?.classList.add('text-only');
     sceneStatus.hidden = false;
   }
 
+  window.addEventListener('pagehide', (event) => {
+    if (!event.persisted) {
+      courtroom?.dispose();
+      strikeAudio.dispose();
+    }
+  });
   void loadHearing(panel, caseTitle, courtroom);
 }
 
@@ -48,10 +60,17 @@ async function loadHearing(
     mountHearing(panel, response, {
       setCameraPreset: (preset, detailExpanded) =>
         courtroom?.setCameraPreset(preset, detailExpanded),
-      playStrike: (onComplete) =>
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? undefined
-          : courtroom?.playVerdictStrike(onComplete),
+      prepareStrike: strikeAudio.prepare,
+      playStrike: (onComplete) => {
+        if (
+          courtroom &&
+          !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ) {
+          return courtroom.playVerdictStrike(onComplete, strikeAudio.play);
+        }
+        strikeAudio.play();
+        return undefined;
+      },
       reloadCase: () => void loadHearing(panel, caseTitle, courtroom, true),
     });
     if (versionChanged && response.myVerdictId === null) {

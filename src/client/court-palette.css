@@ -1,0 +1,12 @@
+:root {
+  --court-ink: #26262a;
+  --court-paper: #f2e3c1;
+  --court-paper-shadow: #e8d4a8;
+  --court-wine: #782a25;
+  --court-vermilion: #9c3028;
+  --court-gold: #c49b55;
+  --court-jade: #47796b;
+  --court-jade-dark: #305c51;
+  --court-serif: Georgia, 'Times New Roman', serif;
+  --court-sans: system-ui, sans-serif;
+}

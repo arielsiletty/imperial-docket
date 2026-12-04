@@ -28,10 +28,12 @@ export function mountHearing(
   { case: caseData, authenticated, myVerdictId, postUrl }: CaseResponse,
   {
     setCameraPreset,
+    prepareStrike,
     playStrike,
     reloadCase,
   }: {
     setCameraPreset: (preset: CameraPreset, detailExpanded: boolean) => void;
+    prepareStrike: () => void;
     playStrike: (onComplete: () => void) => (() => void) | undefined;
     reloadCase: () => void;
   }
@@ -312,6 +314,7 @@ export function mountHearing(
     }
 
     if (state.view.kind === 'submitting' && state.selectedVerdictId) {
+      prepareStrike();
       void submitVerdict(state.selectedVerdictId);
     }
     if (state.view.kind === 'results') {

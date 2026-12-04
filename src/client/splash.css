@@ -1,0 +1,119 @@
+@import './court-palette.css';
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #271a1a;
+  color: var(--court-paper);
+  font-family: var(--court-sans);
+}
+
+.court-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  align-items: center;
+}
+
+.court-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 59% center;
+  z-index: -2;
+}
+
+.court-card::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    90deg,
+    #24191a 5%,
+    #24191af0 26%,
+    #24191a62 61%,
+    #24191a11
+  );
+  content: '';
+}
+
+.court-invitation {
+  display: grid;
+  justify-items: start;
+  gap: 0.7rem;
+  padding: clamp(1rem, 5vw, 4rem);
+}
+
+.game-title {
+  color: #e4be7f;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.court-invitation h1 {
+  margin: 0;
+  font: 700 clamp(2rem, 6.5vw, 4.25rem) / 1 var(--court-serif);
+  text-wrap: balance;
+}
+
+.court-invitation p {
+  margin: 0;
+}
+
+.case-teaser {
+  max-inline-size: 35ch;
+  line-height: 1.5;
+}
+
+#enter-court {
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid #ecc584;
+  border-radius: 0.32rem;
+  background: var(--court-paper);
+  color: var(--court-wine);
+  font: 700 1rem var(--court-sans);
+  cursor: pointer;
+}
+
+#enter-court:hover {
+  background: #ffeaca;
+}
+
+#enter-court:focus-visible {
+  outline: 2px solid #ffeaca;
+  outline-offset: 3px;
+}
+
+@media (max-width: 36rem) {
+  .court-card {
+    align-items: end;
+  }
+
+  .court-card::after {
+    background: linear-gradient(
+      0deg,
+      #24191a 11%,
+      #24191aec 28%,
+      #24191a26 62%,
+      transparent
+    );
+  }
+
+  .court-poster {
+    object-position: 57% 44%;
+  }
+
+  .court-invitation {
+    padding: 1.1rem 1.15rem 1.25rem;
+  }
+}
