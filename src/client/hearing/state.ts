@@ -9,6 +9,10 @@ import type {
 export type HearingView =
   | { kind: 'opening' }
   | { kind: 'overview' }
+  | { kind: 'deliberating'; submissionFailed?: boolean }
+  | { kind: 'submitting' }
+  | { kind: 'striking' }
+  | { kind: 'epilogue' }
   | { kind: 'testimony'; testimony: Testimony; lineIndex: number };
 
 export type HearingState = Readonly<{
@@ -16,6 +20,8 @@ export type HearingState = Readonly<{
   completedParticipantIds: ReadonlySet<string>;
   inspection: Readonly<{ exhibit: Evidence; detailExpanded: boolean }> | null;
   exhibitReviewed: boolean;
+  selectedVerdictId: string | null;
+  myVerdictId: string | null;
 }>;
 
 export type HearingAction =
@@ -25,7 +31,14 @@ export type HearingAction =
   | { type: 'inspect-evidence' }
   | { type: 'toggle-evidence-detail' }
   | { type: 'dismiss-evidence' }
-  | { type: 'complete-evidence' };
+  | { type: 'complete-evidence' }
+  | { type: 'open-deliberation' }
+  | { type: 'return-to-hearing' }
+  | { type: 'select-verdict'; verdictId: string }
+  | { type: 'submit-verdict' }
+  | { type: 'verdict-confirmed'; verdictId: string }
+  | { type: 'verdict-failed' }
+  | { type: 'finish-strike' };
 
 export function createHearingState(): HearingState {
   return {
@@ -33,6 +46,8 @@ export function createHearingState(): HearingState {
     completedParticipantIds: new Set(),
     inspection: null,
     exhibitReviewed: false,
+    selectedVerdictId: null,
+    myVerdictId: null,
   };
 }
 
@@ -64,13 +79,51 @@ export function advanceHearing(
   switch (action.type) {
     case 'inspect-evidence': {
       const exhibit = caseData.evidence[0];
-      return view.kind !== 'opening' && exhibit
+      return (view.kind === 'overview' || view.kind === 'testimony') && exhibit
         ? { ...state, inspection: { exhibit, detailExpanded: false } }
         : state;
     }
     case 'begin-hearing':
       return view.kind === 'opening'
         ? { ...state, view: { kind: 'overview' } }
+        : state;
+    case 'open-deliberation':
+      return view.kind === 'overview'
+        ? { ...state, view: { kind: 'deliberating' } }
+        : state;
+    case 'return-to-hearing':
+      return view.kind === 'deliberating'
+        ? { ...state, view: { kind: 'overview' } }
+        : state;
+    case 'select-verdict':
+      return view.kind === 'deliberating' &&
+        findVerdict(caseData, action.verdictId)
+        ? {
+            ...state,
+            selectedVerdictId: action.verdictId,
+            view: { kind: 'deliberating' },
+          }
+        : state;
+    case 'submit-verdict':
+      return canSubmitVerdict(caseData, state)
+        ? { ...state, view: { kind: 'submitting' } }
+        : state;
+    case 'verdict-confirmed':
+      return view.kind === 'submitting' &&
+        findVerdict(caseData, action.verdictId)
+        ? {
+            ...state,
+            myVerdictId: action.verdictId,
+            view: { kind: 'striking' },
+          }
+        : state;
+    case 'verdict-failed':
+      return view.kind === 'submitting'
+        ? { ...state, view: { kind: 'deliberating', submissionFailed: true } }
+        : state;
+    case 'finish-strike':
+      return view.kind === 'striking'
+        ? { ...state, view: { kind: 'epilogue' } }
         : state;
     case 'hear-testimony': {
       if (view.kind !== 'overview') {
@@ -120,10 +173,28 @@ export function getHearingCameraPreset({
     case 'opening':
       return 'wide';
     case 'overview':
+    case 'deliberating':
+    case 'submitting':
+    case 'striking':
+    case 'epilogue':
       return 'judge';
     case 'testimony':
       return view.testimony.cameraPreset;
   }
+}
+
+export function findVerdict(caseData: Case, id: string | null) {
+  return caseData.verdicts.find((verdict) => verdict.id === id);
+}
+
+export function canSubmitVerdict(caseData: Case, state: HearingState): boolean {
+  return (
+    state.view.kind === 'deliberating' &&
+    !state.inspection &&
+    state.exhibitReviewed &&
+    getRemainingParticipants(caseData, state).length === 0 &&
+    findVerdict(caseData, state.selectedVerdictId) !== undefined
+  );
 }
 
 export function getRemainingParticipants(

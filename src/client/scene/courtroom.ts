@@ -20,6 +20,7 @@ type Dimensions = readonly [number, number, number];
 
 export type Courtroom = {
   setCameraPreset: (preset: CourtroomPreset, evidenceDetail?: boolean) => void;
+  playVerdictStrike: (onComplete: () => void) => () => void;
   dispose: () => void;
 };
 
@@ -169,7 +170,19 @@ function buildGreybox() {
     [0.19, 1.069, -2.22],
     [1, 1, 1]
   ).rotation.x = -Math.PI / 2;
-  block(materials.timber, [0.65, 1.02, -2.43], [0.22, 0.11, 0.13]);
+  block(materials.timber, [0.45, 1.02, -2.43], [0.22, 0.11, 0.13]);
+  const mallet = new Group();
+  mallet.position.set(0.45, 1.47, -2.43);
+  mallet.visible = false;
+  place(mallet, box, materials.parchment, [0, 0, 0], [0.16, 0.11, 0.12]);
+  place(
+    mallet,
+    box,
+    materials.timber,
+    [-0.13, 0.05, -0.08],
+    [0.26, 0.05, 0.05]
+  ).rotation.y = -0.5;
+  scene.add(mallet);
 
   function stand(
     position: Dimensions,
@@ -253,7 +266,7 @@ function buildGreybox() {
     }
   }
 
-  return { scene, dispose };
+  return { scene, mallet, dispose };
 }
 
 export function createCourtroom(canvas: HTMLCanvasElement): Courtroom {
@@ -262,9 +275,11 @@ export function createCourtroom(canvas: HTMLCanvasElement): Courtroom {
   const greybox = buildGreybox();
   let preset: CourtroomPreset = 'wide';
   let evidenceDetail = false;
+  let strikeFrame: number | null = null;
+  let strikeZoom = 1;
 
   function draw() {
-    camera.zoom = preset === 'evidence' && evidenceDetail ? 1.28 : 1;
+    camera.zoom = preset === 'evidence' && evidenceDetail ? 1.28 : strikeZoom;
     applyCourtroomPreset(camera, preset);
     renderer.render(greybox.scene, camera);
   }
@@ -286,13 +301,46 @@ export function createCourtroom(canvas: HTMLCanvasElement): Courtroom {
   sizeObserver.observe(canvas);
   resize();
 
+  function stopStrike() {
+    if (strikeFrame === null) {
+      return;
+    }
+    cancelAnimationFrame(strikeFrame);
+    strikeFrame = null;
+    strikeZoom = 1;
+    greybox.mallet.visible = false;
+    draw();
+  }
+
   return {
     setCameraPreset(next, detailExpanded = false) {
       preset = next;
       evidenceDetail = detailExpanded;
       draw();
     },
+    playVerdictStrike(onComplete) {
+      stopStrike();
+      const startedAt = performance.now();
+      function animate(now: number) {
+        const progress = Math.min((now - startedAt) / 440, 1);
+        if (progress === 1) {
+          stopStrike();
+          onComplete();
+          return;
+        }
+        const downward = Math.min(progress / 0.72, 1);
+        greybox.mallet.visible = true;
+        greybox.mallet.position.y =
+          1.47 - 0.34 * downward ** 2 + Math.max(0, progress - 0.72) * 0.22;
+        strikeZoom = 1 + 0.12 * progress;
+        draw();
+        strikeFrame = requestAnimationFrame(animate);
+      }
+      strikeFrame = requestAnimationFrame(animate);
+      return stopStrike;
+    },
     dispose() {
+      stopStrike();
       sizeObserver.disconnect();
       greybox.dispose();
       renderer.dispose();

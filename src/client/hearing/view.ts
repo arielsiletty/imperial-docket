@@ -3,10 +3,12 @@ import { createEvidencePanel } from './evidence.ts';
 import {
   advanceHearing,
   createHearingState,
+  findVerdict,
   getHearingCameraPreset,
   getRemainingParticipants,
   type HearingAction,
 } from './state.ts';
+import { renderDeliberation, type ConfirmVerdict } from './verdict.ts';
 
 const participantLabels = new Map([
   ['lin-wei', 'General Lin'],
@@ -20,9 +22,18 @@ function getParticipantLabel(participant: Participant): string {
 export function mountHearing(
   panel: HTMLElement,
   caseData: Case,
-  setCameraPreset: (preset: CameraPreset, detailExpanded: boolean) => void
+  {
+    setCameraPreset,
+    confirmVerdict,
+    playStrike,
+  }: {
+    setCameraPreset: (preset: CameraPreset, detailExpanded: boolean) => void;
+    confirmVerdict: ConfirmVerdict | undefined;
+    playStrike: (onComplete: () => void) => (() => void) | undefined;
+  }
 ): void {
   let state = createHearingState();
+  let stopStrike: (() => void) | undefined;
   let evidencePanel: ReturnType<typeof createEvidencePanel> | undefined;
   const heading = document.createElement('h2');
   heading.tabIndex = -1;
@@ -95,10 +106,54 @@ export function mountHearing(
         content.append(dialogue);
         addButton('Continue', { type: 'continue' });
         break;
+      case 'deliberating':
+        heading.textContent = 'Deliberation';
+        renderDeliberation(
+          content,
+          actions,
+          caseData,
+          state,
+          !!confirmVerdict,
+          dispatch
+        );
+        addButton('Return to Hearing', { type: 'return-to-hearing' });
+        break;
+      case 'submitting': {
+        heading.textContent = 'Confirming Ruling';
+        const status = document.createElement('p');
+        status.setAttribute('role', 'status');
+        status.textContent = 'The clerk is recording your ruling.';
+        content.append(status);
+        const submit = document.createElement('button');
+        submit.type = 'button';
+        submit.disabled = true;
+        submit.textContent = 'Strike the Block';
+        actions.append(submit);
+        break;
+      }
+      case 'striking': {
+        heading.textContent = 'Ruling Confirmed';
+        const cue = document.createElement('p');
+        cue.textContent = 'The magistrate strikes the block.';
+        content.append(cue);
+        addButton('Skip to Epilogue', { type: 'finish-strike' });
+        break;
+      }
+      case 'epilogue': {
+        const verdict = findVerdict(caseData, state.myVerdictId);
+        heading.textContent = verdict?.label ?? 'Epilogue';
+        const epilogue = document.createElement('p');
+        epilogue.textContent = verdict?.epilogue ?? '';
+        content.append(epilogue);
+        break;
+      }
     }
 
-    if (view.kind !== 'opening') {
+    if (view.kind === 'overview' || view.kind === 'testimony') {
       actions.append(inspect);
+      if (view.kind === 'overview') {
+        addButton('Deliberate', { type: 'open-deliberation' });
+      }
       if (state.exhibitReviewed) {
         const reviewed = document.createElement('span');
         reviewed.className = 'exhibit-reviewed';
@@ -108,7 +163,30 @@ export function mountHearing(
     }
   }
 
+  async function submitVerdict(verdictId: string): Promise<void> {
+    try {
+      const confirmed = await confirmVerdict?.({
+        caseId: caseData.id,
+        caseVersion: caseData.version,
+        verdictId,
+      });
+      if (confirmed && findVerdict(caseData, confirmed.myVerdictId)) {
+        dispatch({
+          type: 'verdict-confirmed',
+          verdictId: confirmed.myVerdictId,
+        });
+        return;
+      }
+    } catch {
+      // Keep the choice and let the player retry from deliberation.
+    }
+    dispatch({ type: 'verdict-failed' });
+  }
+
   function dispatch(action: HearingAction): void {
+    if (action.type === 'submit-verdict' && !confirmVerdict) {
+      return;
+    }
     const previous = state;
     state = advanceHearing(caseData, state, action);
     if (state === previous) {
@@ -150,7 +228,24 @@ export function mountHearing(
     }
 
     renderView();
-    heading.focus();
+    if (action.type === 'select-verdict') {
+      content.querySelector<HTMLInputElement>('input:checked')?.focus();
+    } else {
+      heading.focus();
+    }
+
+    if (state.view.kind === 'submitting' && state.selectedVerdictId) {
+      void submitVerdict(state.selectedVerdictId);
+    }
+    if (state.view.kind === 'striking') {
+      stopStrike = playStrike(() => dispatch({ type: 'finish-strike' }));
+      if (!stopStrike) {
+        dispatch({ type: 'finish-strike' });
+      }
+    } else if (previous.view.kind === 'striking') {
+      stopStrike?.();
+      stopStrike = undefined;
+    }
   }
 
   renderView();

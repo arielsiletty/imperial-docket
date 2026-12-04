@@ -50,7 +50,7 @@ export const generalsSeal: Case = {
       description:
         'Dismiss the disputed request. Lin Wei must start a fresh filing.',
       epilogue:
-        'The clerk strikes the disputed request from the docket. Lin Wei may file again before witnesses. The betrothal stays on record, and the rumor has already reached the city.',
+        'The clerk strikes the disputed request from the docket and sends a correction to the palace gates. The betrothal stays on record. Zhao Ren bows as the correction is read aloud. Lin Wei asks where to find two witnesses for a fresh filing. As the gates close, people in the city are still repeating the first story.',
     },
     {
       id: 'hold-inquiry',
@@ -58,7 +58,7 @@ export const generalsSeal: Case = {
       description:
         'Secure the letter and pause this matter while the keeper of seals is summoned.',
       epilogue:
-        'The clerk locks the letter in the evidence chest and summons the keeper of seals. The betrothal stays on record while the court waits to hear from the keeper.',
+        'The clerk locks the letter in the evidence chest and summons the keeper to bring the seal register. Zhao Ren leaves the current seal on the desk for comparison. Lin Wei asks how soon the court will hear them again. The clerk can give her no date yet. The betrothal stays on record while the inquiry is open.',
     },
     {
       id: 'accept-fresh-request',
@@ -66,7 +66,7 @@ export const generalsSeal: Case = {
       description:
         'Docket Lin Wei’s new application today and investigate the seal separately.',
       epilogue:
-        'Lin Wei states her request before the court. The clerk opens a fresh filing for the witnesses to sign and preserves the disputed letter for a separate inquiry. The betrothal stays on record until the new filing is processed.',
+        'Lin Wei states her request in open court. Zhao Ren listens while the clerk reads it back to her. The clerk opens a fresh filing for two witnesses to sign, then locks the disputed letter away for a separate inquiry. Lin Wei leaves with a filing number. The betrothal stays on record until the court processes that filing.',
     },
   ],
   discussionPrompt:

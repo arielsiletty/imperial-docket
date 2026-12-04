@@ -1,4 +1,5 @@
 import { getCase } from '../shared/cases/index.ts';
+import { confirmPreviewVerdict } from './hearing/preview-verdict.ts';
 import { mountHearing } from './hearing/view.ts';
 import { createCourtroom, type Courtroom } from './scene/courtroom.ts';
 
@@ -35,7 +36,13 @@ if (!caseData) {
   }
 
   caseTitle.textContent = caseData.title;
-  mountHearing(panel, caseData, (preset, detailExpanded) =>
-    courtroom?.setCameraPreset(preset, detailExpanded)
-  );
+  mountHearing(panel, caseData, {
+    setCameraPreset: (preset, detailExpanded) =>
+      courtroom?.setCameraPreset(preset, detailExpanded),
+    confirmVerdict: import.meta.env.DEV ? confirmPreviewVerdict : undefined,
+    playStrike: (onComplete) =>
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? undefined
+        : courtroom?.playVerdictStrike(onComplete),
+  });
 }
