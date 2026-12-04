@@ -11,12 +11,15 @@
       <div class="court-view">
         <canvas id="bg" aria-hidden="true"></canvas>
       </div>
-      <div class="overlay" id="overlay">
-        <h1>Imperial Docket</h1>
-        <p id="scene-status" role="status" hidden>
-          The courtroom could not load.
-        </p>
-      </div>
+      <section class="overlay" aria-labelledby="case-title">
+        <div class="hearing-shell">
+          <h1 id="case-title">Imperial Docket</h1>
+          <p id="scene-status" role="status" hidden>
+            The courtroom could not load.
+          </p>
+          <div id="hearing-panel"></div>
+        </div>
+      </section>
     </main>
     <script type="module" src="game.ts"></script>
   </body>

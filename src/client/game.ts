@@ -1,66 +1,38 @@
-import type { CourtroomPreset } from './scene/camera';
-import { createCourtroom, type Courtroom } from './scene/courtroom';
-
-function mountCameraPreview(courtroom: Courtroom, overlay: HTMLElement): void {
-  const presets: readonly { id: CourtroomPreset; label: string }[] = [
-    { id: 'wide', label: 'Wide' },
-    { id: 'judge', label: 'Magistrate' },
-    { id: 'general', label: 'General' },
-    { id: 'prince', label: 'Prince' },
-    { id: 'evidence', label: 'Evidence' },
-  ];
-  const controls = document.createElement('div');
-  controls.className = 'camera-preview';
-  controls.setAttribute('role', 'group');
-  controls.setAttribute('aria-label', 'Camera presets');
-
-  const buttons = presets.map(({ id, label }) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.setAttribute('aria-pressed', String(id === 'wide'));
-    controls.append(button);
-    return { id, button };
-  });
-
-  for (const { id, button } of buttons) {
-    button.addEventListener('click', () => {
-      courtroom.setCameraPreset(id);
-      for (const other of buttons) {
-        other.button.setAttribute(
-          'aria-pressed',
-          String(other.button === button)
-        );
-      }
-    });
-  }
-
-  overlay.append(controls);
-}
+import { getCase } from '../shared/cases/index.ts';
+import { mountHearing } from './hearing/view.ts';
+import { createCourtroom, type Courtroom } from './scene/courtroom.ts';
 
 const canvas = document.querySelector('#bg');
-const overlay = document.querySelector('#overlay');
+const caseTitle = document.querySelector('#case-title');
+const panel = document.querySelector('#hearing-panel');
 const sceneStatus = document.querySelector('#scene-status');
+const caseData = getCase('generals-seal', 1);
 
-if (
+if (!caseData) {
+  if (sceneStatus instanceof HTMLElement) {
+    sceneStatus.textContent = 'The hearing could not load.';
+    sceneStatus.hidden = false;
+  }
+} else if (
   canvas instanceof HTMLCanvasElement &&
-  overlay instanceof HTMLElement &&
+  caseTitle instanceof HTMLElement &&
+  panel instanceof HTMLElement &&
   sceneStatus instanceof HTMLElement
 ) {
+  let courtroom: Courtroom | undefined;
   try {
-    const courtroom = createCourtroom(canvas);
-
-    if (import.meta.env.DEV) {
-      mountCameraPreview(courtroom, overlay);
-    }
-
+    const scene = createCourtroom(canvas);
+    courtroom = scene;
     window.addEventListener('pagehide', (event) => {
       if (!event.persisted) {
-        courtroom.dispose();
+        scene.dispose();
       }
     });
   } catch (error) {
     console.error('Could not load the courtroom.', error);
     sceneStatus.hidden = false;
   }
+
+  caseTitle.textContent = caseData.title;
+  mountHearing(panel, caseData, (preset) => courtroom?.setCameraPreset(preset));
 }
