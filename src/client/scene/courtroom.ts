@@ -10,6 +10,7 @@ import {
   PerspectiveCamera,
   Scene,
   SphereGeometry,
+  TorusGeometry,
   WebGLRenderer,
   type BufferGeometry,
 } from 'three';
@@ -18,7 +19,7 @@ import { applyCourtroomPreset, type CourtroomPreset } from './camera';
 type Dimensions = readonly [number, number, number];
 
 export type Courtroom = {
-  setCameraPreset: (preset: CourtroomPreset) => void;
+  setCameraPreset: (preset: CourtroomPreset, evidenceDetail?: boolean) => void;
   dispose: () => void;
 };
 
@@ -29,6 +30,8 @@ function buildGreybox() {
   const post = new CylinderGeometry(0.5, 0.5, 1, 12);
   const robe = new CylinderGeometry(0.39, 0.5, 1, 8);
   const head = new SphereGeometry(0.5, 12, 8);
+  const brokenRim = new TorusGeometry(0.036, 0.003, 6, 32, Math.PI * 1.82);
+  const intactRim = new TorusGeometry(0.043, 0.003, 6, 32);
 
   const materials = {
     stone: new MeshLambertMaterial({ color: 0x58616a }),
@@ -38,7 +41,9 @@ function buildGreybox() {
     panel: new MeshLambertMaterial({ color: 0x616a72 }),
     aisle: new MeshLambertMaterial({ color: 0x444c56 }),
     parchment: new MeshLambertMaterial({ color: 0xd8c7a4 }),
+    paperFold: new MeshLambertMaterial({ color: 0xb8a27c }),
     wax: new MeshLambertMaterial({ color: 0x9a4f46 }),
+    waxRim: new MeshLambertMaterial({ color: 0xe2a38d }),
     skin: new MeshLambertMaterial({ color: 0xa89b8e }),
     judge: new MeshLambertMaterial({ color: 0x35393e }),
     general: new MeshLambertMaterial({ color: 0x596f81 }),
@@ -107,18 +112,33 @@ function buildGreybox() {
   block(materials.panel, [0, 0.57, -2.02], [1.4, 0.37, 0.05]);
 
   const letter = new Group();
-  letter.position.set(-0.2, 0.97, -2.2);
+  letter.position.set(-0.158, 0.97, -2.2);
   letter.rotation.y = -0.16;
   scene.add(letter);
 
   place(letter, box, materials.parchment, [0, 0, 0], [0.36, 0.02, 0.28]);
   place(
     letter,
+    box,
+    materials.paperFold,
+    [0, 0.011, -0.11],
+    [0.35, 0.006, 0.058]
+  );
+  place(
+    letter,
     post,
     materials.wax,
-    [-0.1, 0.015, -0.058],
-    [0.078, 0.018, 0.078]
+    [-0.082, 0.02, -0.035],
+    [0.086, 0.018, 0.086]
   );
+  const waxRim = place(
+    letter,
+    brokenRim,
+    materials.waxRim,
+    [-0.082, 0.03, -0.035],
+    [1, 1, 1]
+  );
+  waxRim.rotation.set(-Math.PI / 2, 0, -0.48);
   for (const offset of [0.024, 0.075]) {
     place(
       letter,
@@ -128,14 +148,27 @@ function buildGreybox() {
       [0.13, 0.004, 0.007]
     );
   }
-  place(scene, post, materials.timber, [0.23, 1.02, -2.22], [0.13, 0.12, 0.13]);
+  place(
+    scene,
+    post,
+    materials.timber,
+    [0.19, 0.996, -2.22],
+    [0.11, 0.072, 0.11]
+  );
   place(
     scene,
     post,
     materials.step,
-    [0.23, 1.08, -2.22],
-    [0.085, 0.095, 0.085]
+    [0.19, 1.045, -2.22],
+    [0.118, 0.045, 0.118]
   );
+  place(
+    scene,
+    intactRim,
+    materials.parchment,
+    [0.19, 1.069, -2.22],
+    [1, 1, 1]
+  ).rotation.x = -Math.PI / 2;
   block(materials.timber, [0.65, 1.02, -2.43], [0.22, 0.11, 0.13]);
 
   function stand(
@@ -212,7 +245,7 @@ function buildGreybox() {
   scene.add(fill, key);
 
   function dispose() {
-    for (const geometry of [box, post, robe, head]) {
+    for (const geometry of [box, post, robe, head, brokenRim, intactRim]) {
       geometry.dispose();
     }
     for (const material of Object.values(materials)) {
@@ -228,8 +261,10 @@ export function createCourtroom(canvas: HTMLCanvasElement): Courtroom {
   const camera = new PerspectiveCamera(48, 1, 0.05, 40);
   const greybox = buildGreybox();
   let preset: CourtroomPreset = 'wide';
+  let evidenceDetail = false;
 
   function draw() {
+    camera.zoom = preset === 'evidence' && evidenceDetail ? 1.28 : 1;
     applyCourtroomPreset(camera, preset);
     renderer.render(greybox.scene, camera);
   }
@@ -252,8 +287,9 @@ export function createCourtroom(canvas: HTMLCanvasElement): Courtroom {
   resize();
 
   return {
-    setCameraPreset(next) {
+    setCameraPreset(next, detailExpanded = false) {
       preset = next;
+      evidenceDetail = detailExpanded;
       draw();
     },
     dispose() {

@@ -25,6 +25,14 @@ body {
   min-width: 0;
 }
 
+.court.text-only {
+  display: block;
+}
+
+.text-only .court-view {
+  display: none;
+}
+
 #bg {
   position: absolute;
   inset: 0;
@@ -109,6 +117,29 @@ body {
 .hearing-actions button:focus-visible {
   outline: 2px solid #ffdc9b;
   outline-offset: 2px;
+}
+
+.hearing-actions .secondary-action {
+  border-color: #85898a;
+  color: #eee9e1;
+  background: #353d44;
+}
+
+.hearing-actions .secondary-action:hover,
+.hearing-actions button[aria-expanded='true'] {
+  color: #252627;
+  background: #eed7af;
+}
+
+.exhibit-reviewed {
+  align-self: center;
+  color: #d6d4cb;
+  font-size: 0.875rem;
+}
+
+.evidence-panel {
+  display: grid;
+  gap: 0.75rem;
 }
 
 @media (max-width: 32rem) {

@@ -1,4 +1,5 @@
 import type { CameraPreset, Case, Participant } from '../../shared/case.ts';
+import { createEvidencePanel } from './evidence.ts';
 import {
   advanceHearing,
   createHearingState,
@@ -19,9 +20,10 @@ function getParticipantLabel(participant: Participant): string {
 export function mountHearing(
   panel: HTMLElement,
   caseData: Case,
-  setCameraPreset: (preset: CameraPreset) => void
+  setCameraPreset: (preset: CameraPreset, detailExpanded: boolean) => void
 ): void {
   let state = createHearingState();
+  let evidencePanel: ReturnType<typeof createEvidencePanel> | undefined;
   const heading = document.createElement('h2');
   heading.tabIndex = -1;
   const content = document.createElement('div');
@@ -31,6 +33,13 @@ export function mountHearing(
   dialogue.setAttribute('aria-live', 'polite');
   const actions = document.createElement('div');
   actions.className = 'hearing-actions';
+  const inspect = document.createElement('button');
+  inspect.type = 'button';
+  inspect.textContent = 'Inspect the Letter';
+  inspect.className = 'secondary-action';
+  inspect.addEventListener('click', () =>
+    dispatch({ type: 'inspect-evidence' })
+  );
   panel.replaceChildren(heading, content, actions);
 
   function addButton(label: string, action: HearingAction): void {
@@ -87,6 +96,16 @@ export function mountHearing(
         addButton('Continue', { type: 'continue' });
         break;
     }
+
+    if (view.kind !== 'opening') {
+      actions.append(inspect);
+      if (state.exhibitReviewed) {
+        const reviewed = document.createElement('span');
+        reviewed.className = 'exhibit-reviewed';
+        reviewed.textContent = 'Letter reviewed.';
+        actions.append(reviewed);
+      }
+    }
   }
 
   function dispatch(action: HearingAction): void {
@@ -96,10 +115,32 @@ export function mountHearing(
       return;
     }
 
-    const previousPreset = getHearingCameraPreset(previous.view);
-    const nextPreset = getHearingCameraPreset(state.view);
-    if (previousPreset !== nextPreset) {
-      setCameraPreset(nextPreset);
+    const previousPreset = getHearingCameraPreset(previous);
+    const nextPreset = getHearingCameraPreset(state);
+    const detailExpanded = state.inspection?.detailExpanded ?? false;
+    if (
+      previousPreset !== nextPreset ||
+      detailExpanded !== (previous.inspection?.detailExpanded ?? false)
+    ) {
+      setCameraPreset(nextPreset, detailExpanded);
+    }
+
+    if (state.inspection) {
+      if (!evidencePanel) {
+        evidencePanel = createEvidencePanel(state.inspection.exhibit, dispatch);
+        panel.replaceChildren(evidencePanel.element);
+        evidencePanel.heading.focus();
+      }
+      evidencePanel.setDetailExpanded(detailExpanded);
+      return;
+    }
+
+    if (evidencePanel) {
+      evidencePanel = undefined;
+      panel.replaceChildren(heading, content, actions);
+      renderView();
+      inspect.focus();
+      return;
     }
 
     if (previous.view.kind === 'testimony' && state.view.kind === 'testimony') {

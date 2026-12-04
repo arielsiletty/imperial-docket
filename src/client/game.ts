@@ -30,9 +30,12 @@ if (!caseData) {
     });
   } catch (error) {
     console.error('Could not load the courtroom.', error);
+    canvas.closest('.court')?.classList.add('text-only');
     sceneStatus.hidden = false;
   }
 
   caseTitle.textContent = caseData.title;
-  mountHearing(panel, caseData, (preset) => courtroom?.setCameraPreset(preset));
+  mountHearing(panel, caseData, (preset, detailExpanded) =>
+    courtroom?.setCameraPreset(preset, detailExpanded)
+  );
 }

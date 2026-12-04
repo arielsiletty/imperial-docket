@@ -1,6 +1,7 @@
 import type {
   CameraPreset,
   Case,
+  Evidence,
   Participant,
   Testimony,
 } from '../../shared/case.ts';
@@ -13,15 +14,26 @@ export type HearingView =
 export type HearingState = Readonly<{
   view: HearingView;
   completedParticipantIds: ReadonlySet<string>;
+  inspection: Readonly<{ exhibit: Evidence; detailExpanded: boolean }> | null;
+  exhibitReviewed: boolean;
 }>;
 
 export type HearingAction =
   | { type: 'begin-hearing' }
   | { type: 'hear-testimony'; participantId: string }
-  | { type: 'continue' };
+  | { type: 'continue' }
+  | { type: 'inspect-evidence' }
+  | { type: 'toggle-evidence-detail' }
+  | { type: 'dismiss-evidence' }
+  | { type: 'complete-evidence' };
 
 export function createHearingState(): HearingState {
-  return { view: { kind: 'opening' }, completedParticipantIds: new Set() };
+  return {
+    view: { kind: 'opening' },
+    completedParticipantIds: new Set(),
+    inspection: null,
+    exhibitReviewed: false,
+  };
 }
 
 export function advanceHearing(
@@ -29,8 +41,33 @@ export function advanceHearing(
   state: HearingState,
   action: HearingAction
 ): HearingState {
-  const { view } = state;
+  const { view, inspection } = state;
+  if (inspection) {
+    switch (action.type) {
+      case 'toggle-evidence-detail':
+        return {
+          ...state,
+          inspection: {
+            ...inspection,
+            detailExpanded: !inspection.detailExpanded,
+          },
+        };
+      case 'dismiss-evidence':
+        return { ...state, inspection: null };
+      case 'complete-evidence':
+        return { ...state, inspection: null, exhibitReviewed: true };
+      default:
+        return state;
+    }
+  }
+
   switch (action.type) {
+    case 'inspect-evidence': {
+      const exhibit = caseData.evidence[0];
+      return view.kind !== 'opening' && exhibit
+        ? { ...state, inspection: { exhibit, detailExpanded: false } }
+        : state;
+    }
     case 'begin-hearing':
       return view.kind === 'opening'
         ? { ...state, view: { kind: 'overview' } }
@@ -58,6 +95,7 @@ export function advanceHearing(
       }
 
       return {
+        ...state,
         view: { kind: 'overview' },
         completedParticipantIds: new Set([
           ...state.completedParticipantIds,
@@ -65,10 +103,19 @@ export function advanceHearing(
         ]),
       };
     }
+    default:
+      return state;
   }
 }
 
-export function getHearingCameraPreset(view: HearingView): CameraPreset {
+export function getHearingCameraPreset({
+  view,
+  inspection,
+}: HearingState): CameraPreset {
+  if (inspection) {
+    return inspection.exhibit.cameraPreset;
+  }
+
   switch (view.kind) {
     case 'opening':
       return 'wide';
