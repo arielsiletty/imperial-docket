@@ -159,6 +159,36 @@ await test('recovers missing request metadata from Reddit without assigning unbo
   equal(store.writes, 1);
 });
 
+await test('keeps the same post and case available across dates', async (context) => {
+  const app = testApp(new WatchedHashes());
+  context.mock.timers.enable({
+    apis: ['Date'],
+    now: new Date('2026-12-04T23:59:59Z'),
+  });
+  const first = await app.request('/api/case');
+  context.mock.timers.setTime(Date.parse('2027-01-04T00:00:00Z'));
+  const later = await app.request('/api/case');
+  equal(first.status, 200);
+  equal(later.status, 200);
+  deepStrictEqual(await first.json(), await later.json());
+});
+
+await test('retries the same vote after a pre-commit read outage', async () => {
+  const store = new WatchedHashes();
+  const app = testApp(store);
+  store.failRead = true;
+  const failed = await send(app, choice);
+  equal(failed.status, 503);
+  assertErrorCode(await failed.json(), 'STORAGE_UNAVAILABLE');
+  equal(store.writes, 0);
+  equal(store.open, 0);
+  store.failRead = false;
+  equal((await send(app, choice)).status, 201);
+  equal((await send(app, choice)).status, 200);
+  equal(store.writes, 1);
+  equal(store.hashes.get(primaryHash)?.get(countField(choice.verdictId)), '1');
+});
+
 await test('rejects invalid input, forged identity fields, stale versions, and unresolved posts before writes', async () => {
   const store = new WatchedHashes();
   const app = testApp(store);
