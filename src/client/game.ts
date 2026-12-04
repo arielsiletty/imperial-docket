@@ -1,4 +1,10 @@
-import { getVoteError, hearingApi } from './hearing/api.ts';
+import type { CaseResponse } from '../shared/api.ts';
+import {
+  getVoteError,
+  hearingApi,
+  hearingRequest,
+  logHearingFailure,
+} from './hearing/api.ts';
 import { mountHearing } from './hearing/view.ts';
 import { mountPresentation } from './scene/presentation.ts';
 
@@ -36,7 +42,10 @@ async function loadHearing(
   caseTitle: HTMLElement,
   liveStatus: HTMLElement,
   presentation: ReturnType<typeof mountPresentation>,
-  versionChanged = false
+  stale?: {
+    previous: CaseResponse['case'];
+    resume: (authenticated: boolean) => void;
+  }
 ): Promise<void> {
   const status = document.createElement('p');
   status.textContent = 'Loading the hearing…';
@@ -52,43 +61,54 @@ async function loadHearing(
   announce(status.textContent);
 
   try {
-    const response = await hearingApi.case.get.query();
+    const response = await hearingApi.case.get.query(
+      undefined,
+      hearingRequest()
+    );
+    if (
+      stale &&
+      response.myVerdictId === null &&
+      stale.previous.id === response.case.id &&
+      stale.previous.version === response.case.version
+    ) {
+      stale.resume(response.authenticated);
+      return;
+    }
     caseTitle.textContent = response.case.title;
     mountHearing(panel, response, {
       ...presentation,
       announce,
-      reloadCase: () =>
-        void loadHearing(panel, caseTitle, liveStatus, presentation, true),
+      reloadCase: (resume) =>
+        void loadHearing(panel, caseTitle, liveStatus, presentation, {
+          previous: response.case,
+          resume,
+        }),
     });
-    if (versionChanged && response.myVerdictId === null) {
+    if (stale && response.myVerdictId === null) {
       status.textContent =
         'The case was updated. Review the hearing and confirm your ruling again.';
       panel.prepend(status);
-      announce(status.textContent);
+      announce('The case was updated.');
     } else if (response.myVerdictId === null) {
       announce('The hearing is ready.');
     }
   } catch (error) {
+    logHearingFailure('case-load', error);
     status.textContent =
       getVoteError(error)?.code === 'CASE_UNAVAILABLE'
         ? 'This Reddit post does not have an available hearing.'
         : 'The hearing could not load. Try again.';
-    announce(status.textContent);
+    announce('Hearing loading failed.');
     const actions = document.createElement('div');
     actions.className = 'hearing-actions';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = 'Retry Hearing';
     retry.addEventListener('click', () => {
-      void loadHearing(
-        panel,
-        caseTitle,
-        liveStatus,
-        presentation,
-        versionChanged
-      );
+      void loadHearing(panel, caseTitle, liveStatus, presentation, stale);
     });
     actions.append(retry);
     panel.append(actions);
+    if (panel.contains(document.activeElement)) retry.focus();
   }
 }

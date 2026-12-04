@@ -1,7 +1,12 @@
 import { navigateTo } from '@devvit/web/client';
 import type { CaseResponse } from '../../shared/api.ts';
 import type { CameraPreset, Participant } from '../../shared/case.ts';
-import { getVoteError, hearingApi } from './api.ts';
+import {
+  getVoteError,
+  hearingApi,
+  hearingRequest,
+  logHearingFailure,
+} from './api.ts';
 import { createEvidencePanel } from './evidence.ts';
 import { renderResults, type ResultsStatus } from './results.ts';
 import {
@@ -37,7 +42,7 @@ export function mountHearing(
     prepareStrike: () => void;
     playStrike: (onComplete: () => void) => (() => void) | undefined;
     announce: (message: string) => void;
-    reloadCase: () => void;
+    reloadCase: (resume: (authenticated: boolean) => void) => void;
   }
 ): void {
   let state = createHearingState(myVerdictId);
@@ -222,12 +227,16 @@ export function mountHearing(
     }
     announce('Loading community results.');
     try {
-      const data = await hearingApi.results.get.query();
+      const data = await hearingApi.results.get.query(
+        undefined,
+        hearingRequest()
+      );
       if (data.myVerdictId !== state.myVerdictId) {
         throw new Error('Results do not match the recorded ruling.');
       }
       results = { kind: 'ready', data };
-    } catch {
+    } catch (error) {
+      logHearingFailure('results-load', error);
       results = { kind: 'failed' };
     } finally {
       resultsInFlight = false;
@@ -245,11 +254,10 @@ export function mountHearing(
 
   async function submitVerdict(verdictId: string): Promise<void> {
     try {
-      const confirmed = await hearingApi.verdict.submit.mutate({
-        caseId: caseData.id,
-        caseVersion: caseData.version,
-        verdictId,
-      });
+      const confirmed = await hearingApi.verdict.submit.mutate(
+        { caseId: caseData.id, caseVersion: caseData.version, verdictId },
+        hearingRequest()
+      );
       if (findVerdict(caseData, confirmed.myVerdictId)) {
         dispatch({
           type: 'verdict-confirmed',
@@ -257,7 +265,9 @@ export function mountHearing(
         });
         return;
       }
+      throw new Error('The server returned an unknown ruling.');
     } catch (error) {
+      logHearingFailure('vote-submit', error);
       const details = getVoteError(error);
       if (
         details?.code === 'VOTE_CONFLICT' &&
@@ -267,7 +277,12 @@ export function mountHearing(
         return;
       }
       if (details?.code === 'STALE_VERSION') {
-        reloadCase();
+        reloadCase((authenticated) => {
+          canVote = authenticated;
+          panel.replaceChildren(heading, content, actions);
+          heading.focus();
+          dispatch({ type: 'verdict-failed' });
+        });
         return;
       }
       if (details?.code === 'SIGN_IN_REQUIRED') {

@@ -1,4 +1,5 @@
 import type { CameraPreset } from '../../shared/case.ts';
+import { logHearingFailure } from '../hearing/api.ts';
 import type { Courtroom } from './courtroom.ts';
 import { createStrikeAudio } from './strike-audio.ts';
 
@@ -25,8 +26,23 @@ export function mountPresentation(
     textToggle.setAttribute('aria-pressed', String(textMode));
   }
 
-  function fallback() {
+  function releaseCourtroom(replaceCanvas: boolean) {
+    canvas.removeEventListener('webglcontextlost', onContextLost);
+    courtroom?.dispose();
+    courtroom = undefined;
+    if (replaceCanvas) {
+      const replacement = document.createElement('canvas');
+      replacement.id = canvas.id;
+      replacement.setAttribute('aria-hidden', 'true');
+      canvas.replaceWith(replacement);
+      canvas = replacement;
+      canvas.addEventListener('webglcontextlost', onContextLost);
+    }
+  }
+
+  function fallback(error?: unknown) {
     if (unavailable || disposed) return;
+    logHearingFailure('graphics', error);
     unavailable = true;
     textMode = true;
     updateMode();
@@ -34,23 +50,21 @@ export function mountPresentation(
     status.textContent =
       'The 3D courtroom is unavailable. Continue in Text Mode.';
     finishStrike?.();
-    courtroom?.dispose();
-    courtroom = undefined;
+    releaseCourtroom(false);
   }
 
-  const sceneModule = import('./courtroom.ts').catch(() => {
+  function onContextLost() {
     fallback();
-    return undefined;
-  });
+  }
 
   async function showCourtroom() {
-    const scene = await sceneModule;
-    if (!scene || disposed || textMode || unavailable) return;
     try {
-      courtroom ??= scene.createCourtroom(canvas);
+      const scene = await import('./courtroom.ts');
+      if (disposed || textMode || unavailable) return;
+      courtroom ??= scene.createCourtroom(canvas, fallback);
       courtroom.setCameraPreset(preset, detail);
-    } catch {
-      fallback();
+    } catch (error) {
+      fallback(error);
     }
   }
 
@@ -60,6 +74,7 @@ export function mountPresentation(
     updateMode();
     if (textMode) {
       finishStrike?.();
+      releaseCourtroom(true);
     } else {
       void showCourtroom();
     }
@@ -75,7 +90,12 @@ export function mountPresentation(
     if (motion.matches) finishStrike?.();
   }
 
-  canvas.addEventListener('webglcontextlost', fallback);
+  function onVisibilityChange() {
+    if (document.hidden) finishStrike?.();
+  }
+
+  canvas.addEventListener('webglcontextlost', onContextLost);
+  document.addEventListener('visibilitychange', onVisibilityChange);
   textToggle.addEventListener('click', toggleText);
   muteToggle.addEventListener('click', toggleMute);
   motion.addEventListener('change', onMotionChange);
@@ -88,14 +108,14 @@ export function mountPresentation(
       if (textMode) return;
       try {
         courtroom?.setCameraPreset(preset, detail);
-      } catch {
-        fallback();
+      } catch (error) {
+        fallback(error);
       }
     },
     prepareStrike: audio.prepare,
     playStrike(onComplete: () => void) {
-      if (textMode || motion.matches || !courtroom) {
-        audio.play();
+      if (textMode || motion.matches || !courtroom || document.hidden) {
+        if (!document.hidden) audio.play();
         return undefined;
       }
 
@@ -114,11 +134,11 @@ export function mountPresentation(
     dispose() {
       disposed = true;
       finishStrike = undefined;
-      canvas.removeEventListener('webglcontextlost', fallback);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       textToggle.removeEventListener('click', toggleText);
       muteToggle.removeEventListener('click', toggleMute);
       motion.removeEventListener('change', onMotionChange);
-      courtroom?.dispose();
+      releaseCourtroom(false);
       audio.dispose();
     },
   };

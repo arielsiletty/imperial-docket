@@ -4,6 +4,7 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
+  InstancedMesh,
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
@@ -25,7 +26,10 @@ export type Courtroom = {
 const strikeDuration = 440;
 const impactProgress = 0.68;
 
-export function createCourtroom(canvas: HTMLCanvasElement): Courtroom {
+export function createCourtroom(
+  canvas: HTMLCanvasElement,
+  onFailure: (error: unknown) => void
+): Courtroom {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -106,25 +110,38 @@ export function createCourtroom(canvas: HTMLCanvasElement): Courtroom {
   let evidenceDetail = false;
   let strikeFrame: number | null = null;
   let strikeZoom = 1;
+  let disposed = false;
 
   function draw() {
+    if (disposed || document.hidden) return;
     camera.zoom = preset === 'evidence' && evidenceDetail ? 1.28 : strikeZoom;
     applyCourtroomPreset(camera, preset);
-    renderer.render(scene, camera);
+    try {
+      renderer.render(scene, camera);
+    } catch (error) {
+      onFailure(error);
+    }
   }
 
   function resize() {
+    if (disposed || document.hidden) return;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (width === 0 || height === 0) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.setSize(width, height, false);
-    camera.aspect = width / height;
-    draw();
+    try {
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+      if (renderer.getPixelRatio() !== pixelRatio)
+        renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(width, height, false);
+      camera.aspect = width / height;
+      draw();
+    } catch (error) {
+      onFailure(error);
+    }
   }
   const sizeObserver = new ResizeObserver(resize);
   sizeObserver.observe(canvas);
-  resize();
+  document.addEventListener('visibilitychange', resize);
 
   function stopStrike() {
     if (strikeFrame === null) return;
@@ -174,16 +191,22 @@ export function createCourtroom(canvas: HTMLCanvasElement): Courtroom {
         mallet.rotation.x = (1 - downward) * -0.72;
         strikeZoom = 1 + 0.12 * progress;
         draw();
-        strikeFrame = requestAnimationFrame(animate);
+        if (strikeFrame !== null) strikeFrame = requestAnimationFrame(animate);
       }
       strikeFrame = requestAnimationFrame(animate);
       return stopStrike;
     },
     dispose() {
+      disposed = true;
       stopStrike();
       sizeObserver.disconnect();
+      document.removeEventListener('visibilitychange', resize);
+      scene.traverse((node) => {
+        if (node instanceof InstancedMesh) node.dispose();
+      });
       art.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
     },
   };
 }
