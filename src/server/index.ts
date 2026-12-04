@@ -7,6 +7,7 @@ import {
   reddit,
   redis,
 } from '@devvit/web/server';
+import { isAppOwnedPost } from './core/post';
 import { createApi } from './routes/api';
 import { forms } from './routes/forms';
 import { menu } from './routes/menu';
@@ -21,15 +22,19 @@ internal.route('/triggers', triggers);
 
 app.route(
   '/api',
-  createApi(() => ({
-    postId: context.postId,
-    userId: context.userId,
-    postData: context.postData,
-    loadPostData: context.postId
-      ? reddit.getPostData.bind(reddit, context.postId)
-      : undefined,
-    redis,
-  }))
+  createApi(() => {
+    const { postId, postData, subredditId, userId } = context;
+    return {
+      postId,
+      userId,
+      postData,
+      loadPostData: postId ? () => reddit.getPostData(postId) : undefined,
+      isAppOwnedPost: postId
+        ? () => isAppOwnedPost(postId, subredditId)
+        : undefined,
+      redis,
+    };
+  })
 );
 app.route('/internal', internal);
 

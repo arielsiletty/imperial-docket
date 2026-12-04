@@ -15,7 +15,7 @@ npm run test:unit
 npm run build
 ```
 
-Use `npm run login` and `npm run dev` to start the configured Reddit playtest. For an isolated vote test, a subreddit moderator can use **Create a new post** to open a fresh docket. Older starter posts may need **Attach hearing to legacy post** in the post menu.
+Use `npm run login` and `npm run dev` to start the configured Reddit playtest. For an isolated vote test, a subreddit moderator can use **Create a new post** to open a fresh docket. Older posts created by Imperial Docket before case metadata was added open the original hearing automatically.
 
 ## Credits
 

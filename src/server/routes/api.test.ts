@@ -173,6 +173,33 @@ await test('keeps the same post and case available across dates', async (context
   deepStrictEqual(await first.json(), await later.json());
 });
 
+await test('opens an app-owned starter post without moderator action or vote migration', async () => {
+  const store = new WatchedHashes();
+  const starter = {
+    postData: undefined,
+    loadPostData: async () => ({ starterSetting: true }),
+    isAppOwnedPost: async () => true,
+  };
+  const app = testApp(store, starter);
+  const response = await app.request('/api/trpc/case.get');
+  equal(response.status, 200);
+  equal((await response.json()).result.data.case.id, choice.caseId);
+  equal((await send(app, choice)).status, 201);
+  equal((await testApp(store).request('/api/results')).status, 200);
+  equal(store.writes, 1);
+  for (const override of [
+    { isAppOwnedPost: async () => false },
+    { postData: { caseVersion: 99 } },
+    { loadPostData: async () => ({ ...postData, caseVersion: 99 }) },
+  ]) {
+    equal(
+      (await testApp(store, { ...starter, ...override }).request('/api/case'))
+        .status,
+      404
+    );
+  }
+});
+
 await test('retries the same vote after a pre-commit read outage', async () => {
   const store = new WatchedHashes();
   const app = testApp(store);

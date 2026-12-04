@@ -94,11 +94,12 @@ async function loadHearing(
     }
   } catch (error) {
     logHearingFailure('case-load', error);
+    liveStatus.textContent = '';
+    status.setAttribute('role', 'alert');
     status.textContent =
       getVoteError(error)?.code === 'CASE_UNAVAILABLE'
         ? 'This Reddit post does not have an available hearing.'
         : 'The hearing could not load. Try again.';
-    announce('Hearing loading failed.');
     const actions = document.createElement('div');
     actions.className = 'hearing-actions';
     const retry = document.createElement('button');

@@ -1,5 +1,6 @@
 import { context, reddit } from '@devvit/web/server';
 import { generalsSeal } from '../../shared/cases/generals-seal.ts';
+import { legacyHearingPostData } from '../../shared/cases/index.ts';
 
 const hearingPostData = {
   caseId: generalsSeal.id,
@@ -12,24 +13,33 @@ export const createPost = () =>
     postData: hearingPostData,
   });
 
+export async function isAppOwnedPost(
+  postId: NonNullable<typeof context.postId>,
+  subredditId: typeof context.subredditId
+) {
+  const [post, appUser] = await Promise.all([
+    reddit.getPostById(postId),
+    reddit.getAppUser(),
+  ]);
+  return (
+    !!appUser &&
+    post.authorId === appUser.id &&
+    post.subredditId === subredditId
+  );
+}
+
 export async function attachLegacyHearing() {
   const { postId, subredditId, subredditName, userId, username } = context;
   if (!postId || !subredditName || !userId || !username) return false;
-  const [post, appUser, data, moderators] = await Promise.all([
-    reddit.getPostById(postId),
-    reddit.getAppUser(),
+  const [owned, data, moderators] = await Promise.all([
+    isAppOwnedPost(postId, subredditId),
     reddit.getPostData(postId),
     reddit.getModerators({ subredditName, username, limit: 1 }).all(),
   ]);
-  if (
-    !appUser ||
-    post.authorId !== appUser.id ||
-    post.subredditId !== subredditId ||
-    !moderators.some(({ id }) => id === userId)
-  ) {
+  if (!owned || !moderators.some(({ id }) => id === userId)) {
     return false;
   }
   if (data && ('caseId' in data || 'caseVersion' in data)) return false;
-  await reddit.mergePostData(postId, hearingPostData);
+  await reddit.mergePostData(postId, legacyHearingPostData);
   return true;
 }

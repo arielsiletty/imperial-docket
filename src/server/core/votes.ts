@@ -5,7 +5,7 @@ import type {
   VerdictInput,
   VerdictResponse,
 } from '../../shared/api.ts';
-import { getCase } from '../../shared/cases/index.ts';
+import { getCase, legacyHearingPostData } from '../../shared/cases/index.ts';
 import { VoteApiError, voteConflict, voteError } from './vote-errors.ts';
 
 type VoteTransaction = {
@@ -27,6 +27,7 @@ export type VoteContext = {
   userId: string | undefined;
   postData: unknown;
   loadPostData?: (() => Promise<unknown>) | undefined;
+  isAppOwnedPost?: (() => Promise<boolean>) | undefined;
   redis: VoteRedis;
 };
 
@@ -58,14 +59,29 @@ export function parseVerdictInput(value: unknown): VerdictInput {
 }
 
 async function resolvePostCase(context: VoteContext) {
-  const { postId, loadPostData } = context;
+  const { postId, loadPostData, isAppOwnedPost } = context;
   if (!postId || !/^t3_[a-z0-9]+$/.test(postId)) {
     throw voteError('CASE_UNAVAILABLE');
   }
   let postData = context.postData;
-  if (loadPostData && (!isObject(postData) || !('caseId' in postData))) {
+  const hasBinding = (data: unknown) =>
+    isObject(data) && ('caseId' in data || 'caseVersion' in data);
+  if (loadPostData && !hasBinding(postData)) {
     try {
       postData = await loadPostData();
+    } catch {
+      throw voteError('STORAGE_UNAVAILABLE');
+    }
+  }
+  if (
+    isAppOwnedPost &&
+    (postData == null || (isObject(postData) && !hasBinding(postData)))
+  ) {
+    try {
+      if (await isAppOwnedPost()) {
+        // Starter posts predate case metadata and must stay on their original voting scope.
+        postData = legacyHearingPostData;
+      }
     } catch {
       throw voteError('STORAGE_UNAVAILABLE');
     }
