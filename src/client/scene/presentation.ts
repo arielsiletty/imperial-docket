@@ -1,4 +1,4 @@
-import type { CameraPreset } from '../../shared/case.ts';
+import type { CameraPreset, HearingSetting } from '../../shared/case.ts';
 import { logHearingFailure } from '../hearing/api.ts';
 import type { Courtroom } from './courtroom.ts';
 import { createStrikeAudio } from './strike-audio.ts';
@@ -14,6 +14,7 @@ export function mountPresentation(
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const audio = createStrikeAudio();
   let courtroom: Courtroom | undefined;
+  let setting: HearingSetting | undefined;
   let preset: CameraPreset = 'wide';
   let detail = false;
   let textMode = false;
@@ -58,10 +59,11 @@ export function mountPresentation(
   }
 
   async function showCourtroom() {
+    if (!setting || textMode || unavailable || disposed) return;
     try {
       const scene = await import('./courtroom.ts');
-      if (disposed || textMode || unavailable) return;
-      courtroom ??= scene.createCourtroom(canvas, fallback);
+      if (!setting || disposed || textMode || unavailable) return;
+      courtroom ??= scene.createCourtroom(canvas, fallback, setting);
       courtroom.setCameraPreset(preset, detail);
     } catch (error) {
       fallback(error);
@@ -99,9 +101,13 @@ export function mountPresentation(
   textToggle.addEventListener('click', toggleText);
   muteToggle.addEventListener('click', toggleMute);
   motion.addEventListener('change', onMotionChange);
-  void showCourtroom();
-
   return {
+    setSetting(next: HearingSetting) {
+      if (setting === next) return;
+      if (courtroom) releaseCourtroom(true);
+      setting = next;
+      void showCourtroom();
+    },
     setCameraPreset(next: CameraPreset, detailExpanded: boolean) {
       preset = next;
       detail = detailExpanded;

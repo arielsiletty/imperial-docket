@@ -59,4 +59,7 @@ export function applyCourtroomPreset(
   camera.position.set(...shot.position);
   camera.lookAt(...shot.target);
   camera.updateProjectionMatrix();
+  // Keep the focal point above the dialogue overlay inside the full viewport.
+  camera.projectionMatrix.elements[9] = -0.26;
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 }

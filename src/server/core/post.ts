@@ -1,16 +1,12 @@
 import { context, reddit } from '@devvit/web/server';
+import type { Case } from '../../shared/case.ts';
 import { generalsSeal } from '../../shared/cases/generals-seal.ts';
 import { legacyHearingPostData } from '../../shared/cases/index.ts';
 
-const hearingPostData = {
-  caseId: generalsSeal.id,
-  caseVersion: generalsSeal.version,
-};
-
-export const createPost = () =>
+export const createPost = (hearing: Case = generalsSeal) =>
   reddit.submitCustomPost({
-    title: generalsSeal.title,
-    postData: hearingPostData,
+    title: hearing.title,
+    postData: { caseId: hearing.id, caseVersion: hearing.version },
   });
 
 export async function isAppOwnedPost(

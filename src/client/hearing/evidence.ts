@@ -24,7 +24,7 @@ export function createEvidencePanel(
   const description = document.createElement('p');
   description.textContent = exhibit.description;
   const detail = document.createElement('p');
-  detail.id = 'wax-impression-detail';
+  detail.id = 'exhibit-detail';
   detail.hidden = true;
   detail.textContent = exhibit.detailText;
 
@@ -32,7 +32,7 @@ export function createEvidencePanel(
   detailActions.className = 'hearing-actions';
   const toggle = document.createElement('button');
   toggle.type = 'button';
-  toggle.textContent = 'Wax Impression';
+  toggle.textContent = exhibit.detailLabel ?? 'Wax Impression';
   toggle.setAttribute('aria-expanded', 'false');
   toggle.setAttribute('aria-controls', detail.id);
   toggle.addEventListener('click', () =>

@@ -48,6 +48,14 @@
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
   },
+  "scheduler": {
+    "tasks": {
+      "releaseMoonbridge": {
+        "endpoint": "/internal/scheduler/release-moonbridge",
+        "cron": "0 2 * * *"
+      }
+    }
+  },
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch"

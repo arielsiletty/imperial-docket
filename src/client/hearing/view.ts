@@ -25,7 +25,11 @@ const participantLabels = new Map([
 ]);
 
 function getParticipantLabel(participant: Participant): string {
-  return participantLabels.get(participant.id) ?? participant.name;
+  return (
+    participant.shortName ??
+    participantLabels.get(participant.id) ??
+    participant.name
+  );
 }
 
 export function mountHearing(
@@ -62,7 +66,8 @@ export function mountHearing(
   actions.className = 'hearing-actions';
   const inspect = document.createElement('button');
   inspect.type = 'button';
-  inspect.textContent = 'Inspect the Letter';
+  inspect.textContent =
+    caseData.evidence[0]?.inspectLabel ?? 'Inspect the Letter';
   inspect.className = 'secondary-action';
   inspect.addEventListener('click', () =>
     dispatch({ type: 'inspect-evidence' })
@@ -192,7 +197,7 @@ export function mountHearing(
       if (state.exhibitReviewed) {
         const reviewed = document.createElement('span');
         reviewed.className = 'exhibit-reviewed';
-        reviewed.textContent = 'Letter reviewed.';
+        reviewed.textContent = 'Exhibit reviewed.';
         actions.append(reviewed);
       }
     }

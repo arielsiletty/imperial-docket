@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createTRPCClient, httpLink, TRPCClientError } from '@trpc/client';
 import { Hono } from 'hono';
 import { generalsSeal } from '../../shared/cases/generals-seal.ts';
+import { moonbridgeVow } from '../../shared/cases/moonbridge-vow.ts';
 import {
   countField,
   voteField,
@@ -171,6 +172,35 @@ await test('keeps the same post and case available across dates', async (context
   equal(first.status, 200);
   equal(later.status, 200);
   deepStrictEqual(await first.json(), await later.json());
+});
+
+await test('serves Moonbridge previews without reading votes and stores Moonbridge votes independently', async () => {
+  const store = new WatchedHashes();
+  const app = testApp(store, {
+    postData: { caseId: moonbridgeVow.id, caseVersion: moonbridgeVow.version },
+  });
+  store.failRead = true;
+  const preview = await app.request('/api/case/preview');
+  equal(preview.status, 200);
+  deepStrictEqual(await preview.json(), {
+    title: moonbridgeVow.title,
+    teaser: moonbridgeVow.teaser,
+    setting: 'moonbridge',
+  });
+  store.failRead = false;
+  equal((await send(app, choice)).status, 400);
+  equal(
+    (
+      await send(app, {
+        caseId: moonbridgeVow.id,
+        caseVersion: moonbridgeVow.version,
+        verdictId: 'release-the-seats',
+      })
+    ).status,
+    201
+  );
+  equal(store.hashes.has(primaryHash), false);
+  equal((await app.request('/api/results')).status, 200);
 });
 
 await test('opens an app-owned starter post without moderator action or vote migration', async () => {

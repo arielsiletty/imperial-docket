@@ -49,7 +49,9 @@ export function renderDeliberation(
     ({ name }) => `hear ${name}`
   );
   if (!state.exhibitReviewed) {
-    remaining.push('inspect the letter');
+    remaining.push(
+      caseData.evidence[0]?.inspectLabel?.toLowerCase() ?? 'inspect the letter'
+    );
   }
   if (!findVerdict(caseData, state.selectedVerdictId)) {
     remaining.push('choose a ruling');

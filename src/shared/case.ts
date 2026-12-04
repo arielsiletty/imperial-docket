@@ -1,8 +1,10 @@
 export type CameraPreset = 'wide' | 'judge' | 'general' | 'prince' | 'evidence';
+export type HearingSetting = 'palace' | 'moonbridge';
 
 export type Participant = Readonly<{
   id: string;
   name: string;
+  shortName?: string;
 }>;
 
 export type Testimony = Readonly<{
@@ -18,6 +20,8 @@ export type Evidence = Readonly<{
   assetRef: string;
   description: string;
   detailText: string;
+  inspectLabel?: string;
+  detailLabel?: string;
 }>;
 
 export type Verdict = Readonly<{
@@ -32,6 +36,7 @@ export type Case = Readonly<{
   version: number;
   title: string;
   teaser: string;
+  setting?: HearingSetting;
   introLines: readonly string[];
   participants: readonly Participant[];
   testimonies: readonly Testimony[];
@@ -119,6 +124,13 @@ export function validateCase(value: unknown): string[] {
     value.version < 1
   ) {
     issues.push('Case.version must be a positive safe integer.');
+  }
+  if (
+    value.setting !== undefined &&
+    value.setting !== 'palace' &&
+    value.setting !== 'moonbridge'
+  ) {
+    issues.push('Case.setting must be palace or moonbridge.');
   }
   validateLines(value.introLines, 'Case.introLines', issues);
 

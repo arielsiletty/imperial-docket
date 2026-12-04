@@ -75,6 +75,14 @@ async function loadHearing(
       return;
     }
     caseTitle.textContent = response.case.title;
+    const locationLabel = document.querySelector('#case-location');
+    if (locationLabel) {
+      locationLabel.textContent =
+        response.case.setting === 'moonbridge'
+          ? 'Moonbridge Ferry · Night Session'
+          : 'Yungai Palace · Imperial Court';
+    }
+    presentation.setSetting(response.case.setting ?? 'palace');
     mountHearing(panel, response, {
       ...presentation,
       announce,

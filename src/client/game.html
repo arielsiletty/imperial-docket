@@ -3,7 +3,10 @@
   <head>
     <link rel="stylesheet" type="text/css" href="game.css" />
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <title>Imperial Docket</title>
   </head>
   <body>
@@ -11,23 +14,25 @@
       <div class="court-view">
         <canvas id="bg" aria-hidden="true"></canvas>
       </div>
-      <section class="overlay" aria-labelledby="case-title">
-        <div class="hearing-shell">
-          <div class="case-header">
-            <h1 id="case-title">Imperial Docket</h1>
-            <div class="court-controls" role="group" aria-label="Presentation">
-              <button type="button" id="text-mode" aria-pressed="false">
-                Text Mode
-              </button>
-              <button type="button" id="mute-strike" aria-pressed="false">
-                Mute sound
-              </button>
-            </div>
-          </div>
-          <p id="scene-status" role="status"></p>
-          <p id="hearing-status" role="status" class="visually-hidden"></p>
-          <div id="hearing-panel"></div>
+      <div class="case-header">
+        <img src="/court/imperial-emblem.webp" width="54" height="54" alt="" />
+        <div class="case-identity">
+          <p id="case-location">Imperial Docket</p>
+          <h1 id="case-title">Imperial Docket</h1>
         </div>
+        <div class="court-controls" role="group" aria-label="Presentation">
+          <button type="button" id="text-mode" aria-pressed="false">
+            Text Mode
+          </button>
+          <button type="button" id="mute-strike" aria-pressed="false">
+            Mute sound
+          </button>
+        </div>
+      </div>
+      <section class="overlay" aria-labelledby="case-title">
+        <p id="scene-status" role="status"></p>
+        <p id="hearing-status" role="status" class="visually-hidden"></p>
+        <div id="hearing-panel"></div>
       </section>
     </main>
     <script type="module" src="game.ts"></script>

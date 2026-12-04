@@ -9,10 +9,12 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
+import type { HearingSetting } from '../../shared/case.ts';
 import { buildCourtArchitecture, buildEvidence } from './architecture';
 import { createArtKit } from './art';
 import { applyCourtroomPreset, type CourtroomPreset } from './camera';
 import { buildFigure } from './figures';
+import { buildMoonbridge, buildRibbons } from './moonbridge.ts';
 
 export type Courtroom = {
   setCameraPreset: (preset: CourtroomPreset, evidenceDetail?: boolean) => void;
@@ -28,19 +30,31 @@ const impactProgress = 0.68;
 
 export function createCourtroom(
   canvas: HTMLCanvasElement,
-  onFailure: (error: unknown) => void
+  onFailure: (error: unknown) => void,
+  setting: HearingSetting
 ): Courtroom {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
   const camera = new PerspectiveCamera(48, 1, 0.05, 40);
   const scene = new Scene();
-  scene.background = new Color(0x636d60);
+  const atFerry = setting === 'moonbridge';
+  scene.background = new Color(atFerry ? 0x283654 : 0x636d60);
   const art = createArtKit();
 
   const judge = buildFigure(art, 'judge', [0, 0.22, -3.11], 0);
-  const general = buildFigure(art, 'general', [-1.7, 0, 1.5], Math.PI * 0.82);
-  const prince = buildFigure(art, 'prince', [1.7, 0, 1.5], -Math.PI * 0.82);
+  const general = buildFigure(
+    art,
+    atFerry ? 'boatwright' : 'general',
+    [-1.7, 0, 1.5],
+    Math.PI * 0.82
+  );
+  const prince = buildFigure(
+    art,
+    atFerry ? 'keeper' : 'prince',
+    [1.7, 0, 1.5],
+    -Math.PI * 0.82
+  );
   const shadows = new Group();
   art.ellipsoid(
     shadows,
@@ -88,14 +102,18 @@ export function createCourtroom(
     )
     .rotation.set(Math.PI / 2, 0, 0.19);
 
-  const fill = new HemisphereLight(0xffe7cb, 0x675446, 2.0);
+  const fill = new HemisphereLight(
+    atFerry ? 0xa4c5ff : 0xffe7cb,
+    0x675446,
+    2.0
+  );
   const key = new DirectionalLight(0xffd7ad, 2.25);
   key.position.set(-3, 6, 3);
   const bounce = new DirectionalLight(0xb0d4d5, 0.85);
   bounce.position.set(3, 2, -4);
   scene.add(
-    buildCourtArchitecture(art),
-    buildEvidence(art),
+    atFerry ? buildMoonbridge(art) : buildCourtArchitecture(art),
+    atFerry ? buildRibbons(art) : buildEvidence(art),
     shadows,
     judge.figure,
     general.figure,

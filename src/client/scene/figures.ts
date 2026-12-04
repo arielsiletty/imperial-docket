@@ -1,7 +1,7 @@
 import { Group, LatheGeometry, SphereGeometry, Vector2 } from 'three';
 import { instanceStaticParts, type ArtKit, type Point } from './art.ts';
 
-type Character = 'judge' | 'general' | 'prince';
+type Character = 'judge' | 'general' | 'prince' | 'boatwright' | 'keeper';
 
 export function buildFigure(
   art: ArtKit,
@@ -31,6 +31,13 @@ export function buildFigure(
       sash: m.jade,
       skin: m.paleSkin,
     },
+    boatwright: {
+      robe: m.deepJade,
+      trim: m.violet,
+      sash: m.bronze,
+      skin: m.tawnySkin,
+    },
+    keeper: { robe: m.garnet, trim: m.cream, sash: m.blue, skin: m.warmSkin },
   }[role];
 
   const skirt = new LatheGeometry(
@@ -242,6 +249,26 @@ export function buildFigure(
   }
   const left = sleeve(-1);
   const right = sleeve(1);
+  if (role === 'boatwright') {
+    const apron = box(
+      costume,
+      m.darkTimber,
+      [0, 0.73, 0.206],
+      [0.28, 0.48, 0.035]
+    );
+    apron.rotation.x = -0.07;
+    const braid = ellipsoid(
+      head,
+      m.hair,
+      [-0.11, -0.14, -0.15],
+      [0.09, 0.43, 0.089]
+    );
+    braid.rotation.z = -0.18;
+  } else if (role === 'keeper') {
+    cylinder(costume, m.gold, [0.19, 0.74, 0.36], [0.16, 0.041, 0.16]);
+    cylinder(costume, m.lantern, [0.19, 0.63, 0.36], [0.139, 0.19, 0.139]);
+    cylinder(costume, m.lacquer, [0.19, 0.52, 0.36], [0.16, 0.043, 0.16]);
+  }
   if (role === 'prince') {
     const scroll = new Group();
     scroll.position.set(0, 0.98, 0.375);

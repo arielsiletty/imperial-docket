@@ -22,6 +22,12 @@ export function createArtKit() {
     new MeshLambertMaterial({ color, flatShading: true });
   const unlit = (color: number) => new MeshBasicMaterial({ color });
   const materials = {
+    river: unlit(0x193951),
+    riverGlint: unlit(0x426781),
+    nightHill: unlit(0x24314d),
+    moon: unlit(0xffeac5),
+    wharf: lambert(0x69505a),
+    violet: lambert(0x8157a0),
     timber: lambert(0x9c3028),
     darkTimber: lambert(0x4d2422),
     lacquer: lambert(0x672d27),

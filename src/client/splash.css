@@ -52,6 +52,9 @@ body {
 }
 
 .game-title {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
   color: #e4be7f;
   font-size: 0.8rem;
   font-weight: 700;

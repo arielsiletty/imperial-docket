@@ -11,6 +11,7 @@ import { isAppOwnedPost } from './core/post';
 import { createApi } from './routes/api';
 import { forms } from './routes/forms';
 import { menu } from './routes/menu';
+import { episodeScheduler } from './routes/scheduler';
 import { triggers } from './routes/triggers';
 
 const app = new Hono();
@@ -19,6 +20,7 @@ const internal = new Hono();
 internal.route('/menu', menu);
 internal.route('/form', forms);
 internal.route('/triggers', triggers);
+internal.route('/scheduler', episodeScheduler);
 
 app.route(
   '/api',

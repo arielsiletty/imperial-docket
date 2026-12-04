@@ -166,6 +166,12 @@ export async function readCase(context: VoteContext): Promise<CaseResponse> {
   };
 }
 
+export async function readCasePreview(context: VoteContext) {
+  const { caseData } = await resolvePostCase(context);
+  const { title, teaser, setting } = caseData;
+  return { title, teaser, setting };
+}
+
 export async function readResults(
   context: VoteContext
 ): Promise<ResultsResponse> {
