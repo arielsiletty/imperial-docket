@@ -49,7 +49,7 @@ export function mountPresentation(
     updateMode();
     textToggle.setAttribute('aria-disabled', 'true');
     status.textContent =
-      'The 3D courtroom is unavailable. Continue in Text Mode.';
+      'The 3D scene is unavailable. You can still complete the hearing.';
     finishStrike?.();
     releaseCourtroom(false);
   }

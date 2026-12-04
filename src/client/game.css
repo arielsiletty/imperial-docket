@@ -1,9 +1,9 @@
 @import './court-palette.css';
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   font-family: var(--court-sans);
-  color: var(--court-ink);
+  color: #fff4db;
   background: #251d1c;
 }
 
@@ -40,9 +40,10 @@ body {
   z-index: -1;
   background: linear-gradient(
     #1b1218bf,
-    transparent 28%,
-    transparent 53%,
-    #1b1218d9
+    transparent 27%,
+    transparent 43%,
+    #1b1218ac 68%,
+    #1b1218eb
   );
   content: '';
 }
@@ -76,13 +77,13 @@ body {
   width: min(100%, 53rem);
   max-block-size: min(42dvh, 29rem);
   margin-inline: auto;
-  padding: 0.75rem clamp(0.75rem, 3vw, 1.35rem);
-  overflow: auto;
-  border: 1px solid var(--court-gold);
-  border-top-width: 3px;
-  border-radius: 0.55rem;
-  background: linear-gradient(120deg, #fff0d0, #efddb7);
-  box-shadow: 0 6px 34px #170f16ad;
+  padding: 0.45rem clamp(0.2rem, 3vw, 1.15rem);
+  overflow-y: auto;
+  scrollbar-color: #b59a70 transparent;
+  text-shadow:
+    0 1px 2px #100a0c,
+    0 2px 5px #100a0c,
+    0 0 9px #100a0c;
 }
 
 .text-only .overlay {
@@ -142,7 +143,7 @@ body {
 
 .court-controls button:focus-visible,
 #hearing-panel [tabindex='-1']:focus-visible {
-  outline: 2px solid var(--court-jade-dark);
+  outline: 2px solid #f3cb85;
   outline-offset: 2px;
 }
 
@@ -153,7 +154,7 @@ body {
 
 .overlay h2 {
   margin: 0;
-  color: var(--court-wine);
+  color: #f3cb85;
   font-size: 1rem;
   font-weight: 650;
 }
@@ -188,8 +189,8 @@ body {
   gap: 0.5rem;
 }
 
-.text-only .dialogue-line {
-  min-block-size: 0;
+.dialogue-line {
+  font-size: clamp(1rem, 2vw, 1.14rem);
 }
 
 .hearing-actions {
@@ -202,7 +203,7 @@ body {
   min-width: 44px;
   min-height: 44px;
   padding: 0.5rem 0.9rem;
-  border: 1px solid var(--court-wine);
+  border: 1px solid #bb8c62;
   border-radius: 0.375rem;
   color: #fff3d9;
   background: var(--court-wine);
@@ -216,14 +217,14 @@ body {
 }
 
 .hearing-actions button:focus-visible {
-  outline: 2px solid var(--court-jade-dark);
+  outline: 2px solid #f3cb85;
   outline-offset: 2px;
 }
 
 .hearing-actions .secondary-action {
-  border-color: var(--court-jade-dark);
-  color: var(--court-jade-dark);
-  background: #f9ebce;
+  border-color: #b9bb9c;
+  color: #fff4db;
+  background: #28352de8;
 }
 
 .hearing-actions .secondary-action:hover,
@@ -234,7 +235,7 @@ body {
 
 .exhibit-reviewed {
   align-self: center;
-  color: #4e4439;
+  color: #f0dbb7;
   font-size: 0.875rem;
 }
 
@@ -271,37 +272,37 @@ body {
 }
 
 .verdict-choice:has(:checked) {
-  border-color: var(--court-wine);
-  background: var(--court-paper-shadow);
+  border-color: #f3cb85;
+  background: #2c2028b5;
 }
 
 .verdict-choice:focus-within {
-  outline: 2px solid var(--court-jade-dark);
+  outline: 2px solid #f3cb85;
   outline-offset: 2px;
 }
 
 .verdict-choice input {
   grid-row: span 2;
   margin: 0;
-  accent-color: var(--court-wine);
+  accent-color: #f3cb85;
 }
 
 .verdict-choice span {
-  color: #4e4439;
+  color: #f0dbb7;
   font-size: 0.9rem;
 }
 
 .hearing-actions button:disabled,
 .hearing-actions button:disabled:hover {
   border-color: #9c8871;
-  color: #554c43;
-  background: #e0cea9;
+  color: #e6d4b6;
+  background: #392d32;
   cursor: default;
 }
 
 .hearing-content h3 {
   margin: 0;
-  color: var(--court-wine);
+  color: #f3cb85;
   font-size: 1rem;
 }
 
@@ -325,7 +326,7 @@ body {
 
 .results-marker {
   grid-column: 1 / -1;
-  color: var(--court-wine);
+  color: #f3cb85;
   font-size: 0.875rem;
 }
 
@@ -335,8 +336,8 @@ body {
   border-radius: 0.2rem;
   background: linear-gradient(
     to right,
-    var(--court-jade-dark) var(--share),
-    var(--court-paper-shadow) var(--share)
+    #f3cb85 var(--share),
+    #cbb58a50 var(--share)
   );
 }
 
@@ -346,7 +347,8 @@ body {
   }
 
   .court-controls {
-    grid-column: 2;
+    grid-column: 1 / -1;
+    justify-self: end;
     gap: 0.35rem;
   }
 

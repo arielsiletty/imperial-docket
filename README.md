@@ -1,20 +1,38 @@
 # Imperial Docket
 
-![Imperial Docket emblem](public/court/imperial-emblem.webp)
+<img src="public/court/imperial-emblem.webp" alt="Imperial Docket emblem" width="120">
 
-Hear the court. Weigh the evidence. Make your ruling.
+**Hear the court. Weigh the evidence. Make your ruling.**
 
-**The General’s Seal** is an original fictional hearing set in Yungai. A letter with a disputed seal threatens a royal betrothal. As magistrate, you decide how the court should proceed.
+Imperial Docket is a courtroom mystery game inside Reddit. Preside over fictional disputes in Yungai, hear both parties, and decide how the court should proceed.
+
+[Play the original hearing](https://www.reddit.com/r/imperial_docket_dev/comments/1ybwp3d/imperialdocket/) · [Browse hearings](https://www.reddit.com/r/imperial_docket_dev/)
+
+## Hearings
+
+| Case | Setting | Availability |
+| --- | --- | --- |
+| **The General’s Seal** | A disputed letter threatens a royal betrothal at Yungai Palace. | Original demo post |
+| **The Moonbridge Vow** | Two ribbons and an unsigned ferry ledger test a promise at Moonbridge Ferry. | Devvit checks at 02:00 UTC (09:00 WIB) and publishes the episode once per installation. |
 
 ## How to play
 
-1. Open [the original hearing post](https://www.reddit.com/r/imperial_docket_dev/comments/1ybwp3d/imperialdocket/) or find another hearing in the [test subreddit](https://www.reddit.com/r/imperial_docket_dev/), then choose **Enter Court**.
-2. Read both testimonies in either order. Use **Continue** to advance and **Replay** to revisit a completed testimony.
-3. Inspect the exhibit and open its detail control. Choose **Done Inspecting** to record the review.
-4. Choose **Deliberate**, select a ruling, and sign in to Reddit to confirm it with **Strike the Block**. The confirmation becomes your one recorded ruling for this post and case version.
-5. Read your epilogue, compare your ruling with the community, then choose **Discuss on Reddit** to return to the post’s comments. **Review Hearing** lets you revisit the testimony after voting.
+1. Choose **Enter Court** and read both testimonies in either order. Use **Replay** to revisit a completed testimony.
+2. Inspect the exhibit and open its detail control. Choose **Done Inspecting** to record the review.
+3. Choose **Deliberate**. Sign in to Reddit, select a ruling, and confirm it with **Strike the Block**. You get one recorded ruling per post and case version.
+4. Read your epilogue, compare rulings, and choose **Discuss on Reddit** to open the post’s comments. **Review Hearing** lets you revisit the case after voting.
 
-**Text Mode** supports the full hearing, can be selected at any point, and is enabled automatically when WebGL is unavailable. Use **Mute sound** to silence the strike cue. Signed-out readers can review the case.
+Dialogue appears directly over the full-screen courtroom. If WebGL is unavailable, the hearing continues automatically without the 3D scene. Signed-out readers can review the case, and **Mute sound** silences the strike cue.
+
+## Screenshots
+
+![Full-screen dialogue at Moonbridge Ferry](public/court/evidence-courtroom.webp)
+
+| Exhibit inspection | Community results |
+| --- | --- |
+| ![Seal inspection over the palace scene on mobile](public/court/evidence-exhibit.webp) | ![Moonbridge results with a local test vote](public/court/evidence-results.webp) |
+
+These are local QA captures. The results use test votes.
 
 ## Development
 
@@ -27,28 +45,9 @@ npm run test:unit
 npm run build
 ```
 
-Use `npm run login` and `npm run dev` to start the configured Reddit playtest. For an isolated vote test, a subreddit moderator can use **Create a new post** to open a fresh docket. Older posts created by Imperial Docket before case metadata was added open the original hearing automatically.
-
-## Demo scope
-
-Each hearing has five camera views. The dialogue panel sits over the full-screen court and grows as needed for evidence and results. Posts retain their own case and vote history.
-
-| Hearing | Setting | Availability |
-| --- | --- | --- |
-| The General’s Seal | Yungai Palace | Original demo post |
-| The Moonbridge Vow | Moonbridge Ferry after dark | Devvit checks at 02:00 UTC (09:00 WIB) and publishes the episode once per installation |
+Use `npm run login` and `npm run dev` to start the configured Reddit playtest. A subreddit moderator can choose **Create a new post** for a fresh vote scope.
 
 Hosted non-moderator QA and the 30 FPS target on physical Android and GPU-accelerated desktop hardware have not been verified.
-
-## Screenshots
-
-These local QA captures show courtroom staging, exhibit review, and results with test votes.
-
-| Courtroom | Evidence | Community results |
-| --- | --- | --- |
-| ![The original palace courtroom](public/court/evidence-courtroom.webp) | ![The original disputed seal and exhibit detail](public/court/evidence-exhibit.webp) | ![The Text Mode results showing three local test votes](public/court/evidence-results.webp) |
-
-![Moonbridge Ferry at night, the setting of The Moonbridge Vow](public/court/moonbridge.webp)
 
 ## Credits
 
