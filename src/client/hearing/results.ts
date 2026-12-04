@@ -21,7 +21,6 @@ export function renderResults(
   content.append(ruling, outcome);
 
   const summary = document.createElement('p');
-  summary.setAttribute('role', 'status');
   if (status.kind !== 'ready') {
     summary.textContent =
       status.kind === 'loading'

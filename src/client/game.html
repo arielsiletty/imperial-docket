@@ -15,13 +15,17 @@
         <div class="hearing-shell">
           <div class="case-header">
             <h1 id="case-title">Imperial Docket</h1>
-            <button type="button" id="mute-strike" aria-pressed="false">
-              Mute sound
-            </button>
+            <div class="court-controls" role="group" aria-label="Presentation">
+              <button type="button" id="text-mode" aria-pressed="false">
+                Text Mode
+              </button>
+              <button type="button" id="mute-strike" aria-pressed="false">
+                Mute sound
+              </button>
+            </div>
           </div>
-          <p id="scene-status" role="status" hidden>
-            The courtroom could not load.
-          </p>
+          <p id="scene-status" role="status"></p>
+          <p id="hearing-status" role="status" class="visually-hidden"></p>
           <div id="hearing-panel"></div>
         </div>
       </section>

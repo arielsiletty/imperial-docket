@@ -1,95 +1,92 @@
 import { getVoteError, hearingApi } from './hearing/api.ts';
 import { mountHearing } from './hearing/view.ts';
-import { createCourtroom, type Courtroom } from './scene/courtroom.ts';
-import { createStrikeAudio } from './scene/strike-audio.ts';
+import { mountPresentation } from './scene/presentation.ts';
 
 const canvas = document.querySelector('#bg');
 const caseTitle = document.querySelector('#case-title');
 const panel = document.querySelector('#hearing-panel');
 const sceneStatus = document.querySelector('#scene-status');
-const muteStrike = document.querySelector('#mute-strike');
-const strikeAudio = createStrikeAudio();
-
-if (muteStrike instanceof HTMLButtonElement) {
-  muteStrike.addEventListener('click', () => {
-    const muted = muteStrike.getAttribute('aria-pressed') !== 'true';
-    muteStrike.setAttribute('aria-pressed', String(muted));
-    strikeAudio.setMuted(muted);
-  });
-}
+const hearingStatus = document.querySelector('#hearing-status');
+const textToggle = document.querySelector('#text-mode');
+const muteToggle = document.querySelector('#mute-strike');
 
 if (
   canvas instanceof HTMLCanvasElement &&
   caseTitle instanceof HTMLElement &&
   panel instanceof HTMLElement &&
-  sceneStatus instanceof HTMLElement
+  sceneStatus instanceof HTMLElement &&
+  hearingStatus instanceof HTMLElement &&
+  textToggle instanceof HTMLButtonElement &&
+  muteToggle instanceof HTMLButtonElement
 ) {
-  let courtroom: Courtroom | undefined;
-  try {
-    const scene = createCourtroom(canvas);
-    courtroom = scene;
-  } catch (error) {
-    console.error('Could not load the courtroom.', error);
-    canvas.closest('.court')?.classList.add('text-only');
-    sceneStatus.hidden = false;
-  }
-
+  const presentation = mountPresentation(
+    canvas,
+    textToggle,
+    muteToggle,
+    sceneStatus
+  );
   window.addEventListener('pagehide', (event) => {
-    if (!event.persisted) {
-      courtroom?.dispose();
-      strikeAudio.dispose();
-    }
+    if (!event.persisted) presentation.dispose();
   });
-  void loadHearing(panel, caseTitle, courtroom);
+  void loadHearing(panel, caseTitle, hearingStatus, presentation);
 }
 
 async function loadHearing(
   panel: HTMLElement,
   caseTitle: HTMLElement,
-  courtroom?: Courtroom,
+  liveStatus: HTMLElement,
+  presentation: ReturnType<typeof mountPresentation>,
   versionChanged = false
 ): Promise<void> {
   const status = document.createElement('p');
-  status.setAttribute('role', 'status');
   status.textContent = 'Loading the hearing…';
+  const restoreFocus = panel.contains(document.activeElement);
   panel.replaceChildren(status);
+  if (restoreFocus) {
+    status.tabIndex = -1;
+    status.focus();
+  }
+  const announce = (message: string) => {
+    liveStatus.textContent = message;
+  };
+  announce(status.textContent);
 
   try {
     const response = await hearingApi.case.get.query();
     caseTitle.textContent = response.case.title;
     mountHearing(panel, response, {
-      setCameraPreset: (preset, detailExpanded) =>
-        courtroom?.setCameraPreset(preset, detailExpanded),
-      prepareStrike: strikeAudio.prepare,
-      playStrike: (onComplete) => {
-        if (
-          courtroom &&
-          !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ) {
-          return courtroom.playVerdictStrike(onComplete, strikeAudio.play);
-        }
-        strikeAudio.play();
-        return undefined;
-      },
-      reloadCase: () => void loadHearing(panel, caseTitle, courtroom, true),
+      ...presentation,
+      announce,
+      reloadCase: () =>
+        void loadHearing(panel, caseTitle, liveStatus, presentation, true),
     });
     if (versionChanged && response.myVerdictId === null) {
       status.textContent =
         'The case was updated. Review the hearing and confirm your ruling again.';
       panel.prepend(status);
+      announce(status.textContent);
+    } else if (response.myVerdictId === null) {
+      announce('The hearing is ready.');
     }
   } catch (error) {
     status.textContent =
       getVoteError(error)?.code === 'CASE_UNAVAILABLE'
         ? 'This Reddit post does not have an available hearing.'
         : 'The hearing could not load. Try again.';
+    announce(status.textContent);
     const actions = document.createElement('div');
     actions.className = 'hearing-actions';
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.textContent = 'Retry Hearing';
     retry.addEventListener('click', () => {
-      void loadHearing(panel, caseTitle, courtroom, versionChanged);
+      void loadHearing(
+        panel,
+        caseTitle,
+        liveStatus,
+        presentation,
+        versionChanged
+      );
     });
     actions.append(retry);
     panel.append(actions);

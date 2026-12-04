@@ -30,11 +30,13 @@ export function mountHearing(
     setCameraPreset,
     prepareStrike,
     playStrike,
+    announce,
     reloadCase,
   }: {
     setCameraPreset: (preset: CameraPreset, detailExpanded: boolean) => void;
     prepareStrike: () => void;
     playStrike: (onComplete: () => void) => (() => void) | undefined;
+    announce: (message: string) => void;
     reloadCase: () => void;
   }
 ): void {
@@ -60,6 +62,14 @@ export function mountHearing(
   inspect.addEventListener('click', () =>
     dispatch({ type: 'inspect-evidence' })
   );
+  const retryResults = document.createElement('button');
+  retryResults.type = 'button';
+  retryResults.textContent = 'Retry Results';
+  retryResults.addEventListener('click', () => {
+    heading.focus();
+    void loadResults();
+  });
+  const focusOnMount = panel.contains(document.activeElement);
   panel.replaceChildren(heading, content, actions);
 
   function addControl(label: string, handler: () => void): void {
@@ -134,7 +144,6 @@ export function mountHearing(
       case 'submitting': {
         heading.textContent = 'Confirming Ruling';
         const status = document.createElement('p');
-        status.setAttribute('role', 'status');
         status.textContent = 'The clerk is recording your ruling.';
         content.append(status);
         const submit = document.createElement('button');
@@ -163,18 +172,9 @@ export function mountHearing(
       }
       case 'results': {
         heading.textContent = 'Community Results';
-        const verdict = findVerdict(caseData, state.myVerdictId);
-        if (verdict) {
-          renderResults(content, caseData, verdict, results);
-        }
-        if (results.kind === 'failed') {
-          addControl('Retry Results', () => {
-            void loadResults();
-            heading.focus();
-          });
-        }
         addButton('Review Hearing', { type: 'review-hearing' });
         addControl('Discuss on Reddit', () => navigateTo(postUrl));
+        updateResults();
         break;
       }
     }
@@ -201,6 +201,15 @@ export function mountHearing(
     }
   }
 
+  function updateResults() {
+    const verdict = findVerdict(caseData, state.myVerdictId);
+    if (!verdict) return;
+    content.replaceChildren();
+    renderResults(content, caseData, verdict, results);
+    if (results.kind === 'failed') actions.prepend(retryResults);
+    else retryResults.remove();
+  }
+
   async function loadResults(): Promise<void> {
     if (resultsInFlight || results.kind === 'ready') {
       return;
@@ -209,8 +218,9 @@ export function mountHearing(
     resultsInFlight = true;
     if (results.kind === 'failed') {
       results = { kind: 'loading' };
-      renderView();
+      updateResults();
     }
+    announce('Loading community results.');
     try {
       const data = await hearingApi.results.get.query();
       if (data.myVerdictId !== state.myVerdictId) {
@@ -224,7 +234,12 @@ export function mountHearing(
     }
 
     if (state.view.kind === 'results') {
-      renderView();
+      updateResults();
+      announce(
+        results.kind === 'ready'
+          ? 'Community results are ready.'
+          : 'Community results could not load. Your ruling is on record.'
+      );
     }
   }
 
@@ -306,33 +321,46 @@ export function mountHearing(
       return;
     }
 
-    renderView();
-    if (action.type === 'select-verdict') {
-      content.querySelector<HTMLInputElement>('input:checked')?.focus();
-    } else {
-      heading.focus();
-    }
-
-    if (state.view.kind === 'submitting' && state.selectedVerdictId) {
-      prepareStrike();
-      void submitVerdict(state.selectedVerdictId);
-    }
-    if (state.view.kind === 'results') {
-      void loadResults();
-    }
     if (state.view.kind === 'striking') {
       stopStrike = playStrike(() => dispatch({ type: 'finish-strike' }));
       if (!stopStrike) {
         dispatch({ type: 'finish-strike' });
+        return;
       }
     } else if (previous.view.kind === 'striking') {
       stopStrike?.();
       stopStrike = undefined;
     }
+
+    const focusInHearing = panel.contains(document.activeElement);
+    renderView();
+    if (action.type === 'select-verdict') {
+      content.querySelector<HTMLInputElement>('input:checked')?.focus();
+    } else if (focusInHearing) {
+      heading.focus();
+    }
+
+    if (state.view.kind === 'submitting' && state.selectedVerdictId) {
+      announce('The clerk is recording your ruling.');
+      prepareStrike();
+      void submitVerdict(state.selectedVerdictId);
+    }
+    if (action.type === 'verdict-failed') {
+      announce(
+        canVote
+          ? 'The ruling could not be confirmed. Try again.'
+          : 'Sign in to cast your ruling.'
+      );
+    }
+    if (state.view.kind === 'epilogue') announce('Your ruling is on record.');
+    if (state.view.kind === 'results') {
+      void loadResults();
+    }
   }
 
   setCameraPreset(getHearingCameraPreset(state), false);
   renderView();
+  if (focusOnMount) heading.focus();
   if (state.view.kind === 'results') {
     void loadResults();
   }

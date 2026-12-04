@@ -57,16 +57,23 @@ body {
 
 .case-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
-#mute-strike {
+.court-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.court-controls button {
+  min-width: 44px;
   min-height: 44px;
-  flex: none;
   padding: 0.4rem 0.65rem;
-  border: 1px solid #ae956a;
+  border: 1px solid var(--court-jade-dark);
   border-radius: 0.32rem;
   background: transparent;
   color: var(--court-jade-dark);
@@ -74,12 +81,17 @@ body {
   cursor: pointer;
 }
 
-#mute-strike[aria-pressed='true'] {
+.court-controls button[aria-pressed='true'] {
   background: var(--court-jade-dark);
   color: #fff3d9;
 }
 
-#mute-strike:focus-visible {
+.court-controls button[aria-disabled='true'] {
+  cursor: default;
+}
+
+.court-controls button:focus-visible,
+#hearing-panel [tabindex='-1']:focus-visible {
   outline: 2px solid var(--court-jade-dark);
   outline-offset: 2px;
 }
@@ -101,8 +113,17 @@ body {
   line-height: 1.48;
 }
 
-#scene-status:not([hidden]) {
+#scene-status:not(:empty) {
   margin-block-start: 0.5rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 #hearing-panel {
@@ -115,6 +136,10 @@ body {
   display: grid;
   max-inline-size: 66ch;
   gap: 0.5rem;
+}
+
+.text-only .dialogue-line {
+  min-block-size: 0;
 }
 
 .dialogue-line {
@@ -192,6 +217,7 @@ body {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.25rem 0.65rem;
+  min-height: 44px;
   padding: 0.5rem 0.65rem;
   border: 1px solid #9b8160;
   border-radius: 0.375rem;
@@ -200,7 +226,7 @@ body {
 
 .verdict-choice:has(:checked) {
   border-color: var(--court-wine);
-  background: #353d44;
+  background: var(--court-paper-shadow);
 }
 
 .verdict-choice:focus-within {
@@ -263,12 +289,16 @@ body {
   border-radius: 0.2rem;
   background: linear-gradient(
     to right,
-    #e1c9a3 var(--share),
-    #434b52 var(--share)
+    var(--court-jade-dark) var(--share),
+    var(--court-paper-shadow) var(--share)
   );
 }
 
 @media (max-width: 32rem) {
+  .case-header {
+    gap: 0.35rem 0.65rem;
+  }
+
   .dialogue-line {
     min-block-size: 6lh;
   }

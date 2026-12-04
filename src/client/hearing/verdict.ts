@@ -66,7 +66,6 @@ export function renderDeliberation(
     state.view.submissionFailed
   ) {
     status.textContent = 'The ruling could not be confirmed. Try again.';
-    status.setAttribute('role', 'alert');
   } else {
     status.textContent = 'Your ruling will be recorded on this Reddit post.';
   }
