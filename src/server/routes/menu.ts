@@ -1,8 +1,24 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
-import { createPost } from '../core/post';
+import { attachLegacyHearing, createPost } from '../core/post';
 
 export const menu = new Hono();
+
+menu.post('/post-repair', async (c) => {
+  try {
+    const attached = await attachLegacyHearing();
+    return c.json<UiResponse>({
+      showToast: attached
+        ? 'Hearing attached. Reopen the court to play.'
+        : 'This post already has hearing metadata or is not owned by this app.',
+    });
+  } catch {
+    console.error('Could not attach the hearing to the post.');
+    return c.json<UiResponse>({
+      showToast: 'Could not attach the hearing. Try again.',
+    });
+  }
+});
 
 menu.post('/post-create', async (c) => {
   try {

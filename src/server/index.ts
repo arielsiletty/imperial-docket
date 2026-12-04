@@ -4,6 +4,7 @@ import {
   context,
   createServer,
   getServerPort,
+  reddit,
   redis,
 } from '@devvit/web/server';
 import { createApi } from './routes/api';
@@ -24,6 +25,9 @@ app.route(
     postId: context.postId,
     userId: context.userId,
     postData: context.postData,
+    loadPostData: context.postId
+      ? reddit.getPostData.bind(reddit, context.postId)
+      : undefined,
     redis,
   }))
 );

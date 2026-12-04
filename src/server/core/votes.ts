@@ -26,6 +26,7 @@ export type VoteContext = {
   postId: string | undefined;
   userId: string | undefined;
   postData: unknown;
+  loadPostData?: (() => Promise<unknown>) | undefined;
   redis: VoteRedis;
 };
 
@@ -56,8 +57,20 @@ export function parseVerdictInput(value: unknown): VerdictInput {
   return { caseId, caseVersion, verdictId };
 }
 
-export function resolvePostCase({ postId, postData }: VoteContext) {
-  if (!postId || !/^t3_[a-z0-9]+$/.test(postId) || !isObject(postData)) {
+async function resolvePostCase(context: VoteContext) {
+  const { postId, loadPostData } = context;
+  if (!postId || !/^t3_[a-z0-9]+$/.test(postId)) {
+    throw voteError('CASE_UNAVAILABLE');
+  }
+  let postData = context.postData;
+  if (loadPostData && (!isObject(postData) || !('caseId' in postData))) {
+    try {
+      postData = await loadPostData();
+    } catch {
+      throw voteError('STORAGE_UNAVAILABLE');
+    }
+  }
+  if (!isObject(postData)) {
     throw voteError('CASE_UNAVAILABLE');
   }
   const { caseId, caseVersion } = postData;
@@ -114,7 +127,7 @@ export function parseVoteCount(value: string | null) {
 }
 
 export async function readCase(context: VoteContext): Promise<CaseResponse> {
-  const { postId, caseData } = resolvePostCase(context);
+  const { postId, caseData } = await resolvePostCase(context);
   const { userId, redis } = context;
   let myVerdictId: string | null = null;
   if (userId) {
@@ -145,7 +158,7 @@ export async function readResults(
     throw voteError('VOTE_REQUIRED');
   }
 
-  const { postId, caseData } = resolvePostCase(context);
+  const { postId, caseData } = await resolvePostCase(context);
   const { verdicts } = caseData;
   try {
     const [selection, ...values] = await redis.hMGet(
@@ -194,7 +207,7 @@ export async function submitVote(
     throw voteError('SIGN_IN_REQUIRED');
   }
 
-  const { postId, caseData } = resolvePostCase(context);
+  const { postId, caseData } = await resolvePostCase(context);
   if (input.caseId !== caseData.id) {
     throw voteError('INVALID_INPUT');
   }

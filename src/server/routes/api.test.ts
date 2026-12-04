@@ -137,6 +137,28 @@ await test('reads the post case for signed-out readers without exposing identiti
   equal(store.writes, 0);
 });
 
+await test('recovers missing request metadata from Reddit without assigning unbound posts', async () => {
+  const store = new WatchedHashes();
+  let stored: unknown = undefined;
+  let unavailable = false;
+  const app = testApp(store, {
+    postData: undefined,
+    loadPostData: async () => {
+      if (unavailable) throw new Error('Post data lookup failed');
+      return stored;
+    },
+  });
+  equal((await app.request('/api/case')).status, 404);
+  unavailable = true;
+  equal((await app.request('/api/case')).status, 503);
+  unavailable = false;
+  stored = postData;
+  equal((await app.request('/api/trpc/case.get')).status, 200);
+  equal((await send(app, choice)).status, 201);
+  equal((await app.request('/api/results')).status, 200);
+  equal(store.writes, 1);
+});
+
 await test('rejects invalid input, forged identity fields, stale versions, and unresolved posts before writes', async () => {
   const store = new WatchedHashes();
   const app = testApp(store);
